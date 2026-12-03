@@ -237,15 +237,15 @@ describe("tema claro: no cambia", () => {
     // Son los que tenía cuando copiaba al tema oscuro de antes; si la barra
     // cambia, cambia también en claro, que es el tema que al dueño le gusta.
     expect(nav).toMatchObject({
-      "--bg": "#0b1327",
-      "--bg-subtle": "#070e20",
-      "--bg-panel": "#131f3d",
-      "--bg-hover": "#182750",
-      "--text": "#e8eefc",
-      "--text-2": "#a9b8dc",
-      "--text-3": "#7688b0",
-      "--border": "#263866",
-      "--border-strong": "#34498a",
+      "--bg": "#075e54",
+      "--bg-subtle": "#054c44",
+      "--bg-panel": "#0b6b60",
+      "--bg-hover": "#0b6f64",
+      "--text": "#e9f7f4",
+      "--text-2": "#c5e7e0",
+      "--text-3": "#8cc9c0",
+      "--border": "#0f7a6e",
+      "--border-strong": "#159184",
       "--ring": "var(--accent)",
     });
     expect(css).toMatch(/\.nav-dark \{\s*color-scheme: dark;/);
@@ -298,8 +298,8 @@ describe("tinta sobre el acento: blanca solo si pasa AA (≥ 4.5:1)", () => {
       expect(contraste(s.accent, pagina), `${a}: relleno`).toBeGreaterThanOrEqual(3);
       expect(contraste(s.text, s.tint), `${a}: tinta sobre tint`).toBeGreaterThanOrEqual(4.5);
       expect(contraste(s.text, pagina), `${a}: tinta sobre la página`).toBeGreaterThanOrEqual(4.5);
-      // El tono ayuda (un rojo se distingue del azul marino aunque su
-      // luminancia se le acerque); el azul Vocero lleva su propio piso, 1.25.
+      // El tono ayuda (un rojo se distingue del verde oscuro aunque su
+      // luminancia se le acerque); el verde WhatsApp lleva su propio piso, 1.25.
       expect(contraste(s.tint, pagina), `${a}: tint`).toBeGreaterThanOrEqual(1.1);
     }
   });

@@ -3,7 +3,7 @@ import { faviconCacheKey } from "./favicon";
 import type { Branding } from "./branding";
 
 /**
- * 048 — Vocero instalable en el celular (PWA), con la marca de la
+ * 048 — Chatteo instalable en el celular (PWA), con la marca de la
  * organización. Lo puro vive aquí para probarlo sin servidor: el manifest, los
  * tamaños de icono y sus URLs.
  */
@@ -14,7 +14,7 @@ import type { Branding } from "./branding";
  * de la pantalla de arranque de la app instalada: así se ve como la barra
  * lateral, no como un parche blanco antes de pintar.
  */
-export const NAV_INK = "#070e20";
+export const NAV_INK = "#075e54";
 
 /** 180 para el iPhone (`apple-touch-icon`); 192 y 512 los pide Chrome para instalar. */
 export const APP_ICON_SIZES = [180, 192, 512] as const;
@@ -52,7 +52,7 @@ export function shortAppName(name: string): string {
   return primera.length <= 12 ? primera : primera.slice(0, 12);
 }
 
-/** Pura: el manifest de la instancia. Nada de «Vocero» cableado: sale de la marca. */
+/** Pura: el manifest de la instancia. Nada de «Chatteo» cableado: sale de la marca. */
 export function buildManifest(
   branding: Pick<Branding, "name" | "accent" | "favicon">,
   description: string

@@ -35,7 +35,7 @@ export async function GET(req: Request) {
         }
       };
 
-      send(`: conectado\n\n`);
+      send(`: conectado\n\nevent: connected\ndata: {}\n\n`);
 
       const unsubscribe = subscribe(organizationId, (event) => {
         send(
@@ -66,8 +66,8 @@ export async function GET(req: Request) {
 
   return new Response(stream, {
     headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-store, no-transform",
       "X-Accel-Buffering": "no",
       Connection: "keep-alive",
     },

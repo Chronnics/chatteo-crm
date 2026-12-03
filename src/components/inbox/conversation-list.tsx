@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserRound, X } from "lucide-react";
+import { Check, Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserCheck, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
 import { etiquetaDeOrigen, titularDeOrigen } from "@/lib/anuncios";
 import { CHANNEL_LABEL, type Channel } from "@/lib/channels";
@@ -16,7 +16,8 @@ import { emptyInboxDescription, formatTime, previewText } from "./helpers";
 import { EVENTO_BORRADOR, leerBorrador } from "@/lib/borradores";
 import { atajoBandeja, esCampoDeTexto, sirveEscribiendo, vecina } from "@/lib/atajos";
 import { hayDialogoAbierto } from "@/components/atajos-globales";
-import { etiquetaVence, porVencer } from "@/lib/filtros-bandeja";
+import { etiquetaVence, porVencer, esDeFila, esMia, estaCerrada, porLlegada, VISTAS_BANDEJA, type VistaBandeja } from "@/lib/filtros-bandeja";
+import { textoLegibleSobre } from "@/lib/etiquetas";
 import { fijadosPrimero } from "@/lib/fijados";
 import { PinMark, PinRowButton } from "./pin-toggle";
 import { ResultadosMensajes, TituloSeccion } from "./resultados-mensajes";
@@ -98,6 +99,9 @@ function InboxEmptyState({
 export function ConversationList({
   conversations: conversationsProp,
   channels,
+  currentUserId = null,
+  filter: filterProp,
+  onFilterChange,
   selectedId,
   onSelect,
   onSeeded,
@@ -107,6 +111,11 @@ export function ConversationList({
   conversations: ConversationDto[] | null;
   /** Canales encendidos en esta instancia (ADR-001). */
   channels: readonly Channel[];
+  /** Quién mira, para «Asignadas a mí». */
+  currentUserId?: string | null;
+  /** Lista activa (controlada por el sidebar de escritorio). */
+  filter?: VistaBandeja;
+  onFilterChange?: (v: VistaBandeja) => void;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onSeeded: () => void;
@@ -116,9 +125,9 @@ export function ConversationList({
   onOpenMessage?: (r: { conversationId: string; messageId: string }) => void;
 }) {
   const [query, setQuery] = useState("");
-  // 052 (enmienda) — Dos pestañas y un botón «Filtrar» con lo demás.
-  // 077 — Y «Esperando»: los clientes que esperan a una persona.
-  const [filter, setFilter] = useState<"all" | "unread" | "esperando">("all");
+  const [filterInterno, setFilterInterno] = useState<VistaBandeja>("all");
+  const filter = filterProp ?? filterInterno;
+  const setFilter = onFilterChange ?? setFilterInterno;
   // Los minutos de espera avanzan solos; no se pide nada al servidor.
   const ahora = useReloj();
   const [soloPorVencer, setSoloPorVencer] = useState(false);
@@ -142,6 +151,7 @@ export function ConversationList({
     };
   }, [menuFiltros]);
   const [stage, setStage] = useState<string>("all");
+  const [etiqueta, setEtiqueta] = useState<string | null>(null);
   const [inbox, setInbox] = useState<Channel | "all">("all");
   const inputRef = useRef<HTMLInputElement>(null);
   // 077 — El cintillo y el aviso abren «Esperando» con `?vista=esperando` o,
@@ -149,19 +159,20 @@ export function ConversationList({
   // que se ve tiene que ser lo mismo que contó el cintillo.
   const vista = useSearchParams().get("vista");
   useEffect(() => {
-    const verEsperando = () => {
-      setFilter("esperando");
+    const verFila = () => {
+      setFilter("fila");
       setStage("all");
+      setEtiqueta(null);
       setSoloPorVencer(false);
       setSoloAnuncios(false);
       setInbox("all");
       if (inputRef.current) inputRef.current.value = "";
       setQuery("");
     };
-    if (vista === "esperando") verEsperando();
-    window.addEventListener(EVENTO_VER_ESPERANDO, verEsperando);
-    return () => window.removeEventListener(EVENTO_VER_ESPERANDO, verEsperando);
-  }, [vista]);
+    if (vista === "esperando" || vista === "fila") verFila();
+    window.addEventListener(EVENTO_VER_ESPERANDO, verFila);
+    return () => window.removeEventListener(EVENTO_VER_ESPERANDO, verFila);
+  }, [vista, setFilter]);
   // 055 · D3 — Alt+J / Alt+K recorren la lista en el orden que se ve (con los
   // filtros puestos) y «/» lleva al buscador. Se lee lo visible por ref: el
   // oyente se pone una vez.
@@ -218,8 +229,16 @@ export function ConversationList({
       matchesQuery(query, {
         text: [c.contact.name],
         phone: c.contact.phone,
-      }) && (stage === "all" || c.stageName === stage)
+      }) &&
+      (stage === "all" || c.stageName === stage) &&
+      (etiqueta === null || c.tags.some((t) => t.id === etiqueta))
   );
+  // Etiquetas presentes en la bandeja, en orden alfabético, para el menú.
+  const etiquetasDisponibles = (() => {
+    const mapa = new Map<string, { id: string; name: string; color: string }>();
+    for (const c of conversations) for (const t of c.tags) mapa.set(t.id, t);
+    return [...mapa.values()].sort((a, b) => a.name.localeCompare(b.name));
+  })();
   // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
   // dentro de ella, no sobre la suma de los dos canales.
   const inInbox =
@@ -236,25 +255,45 @@ export function ConversationList({
     (c) => (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
   const unreadCount = filtrado.filter((c) => c.unreadCount > 0).length;
-  // 070 — Los fijados del usuario arriba, en cualquier pestaña y filtro.
-  // 077 — La misma regla que el cintillo, de la que más lleva a la que menos
-  // (aquí los fijados no suben: manda quién lleva más esperando).
-  const esperando = filtrado
-    .filter((c) => estaEsperando(c, ahora))
-    .sort((a, b) => Date.parse(a.espera!.desde) - Date.parse(b.espera!.desde));
+  // Las tres vistas de trabajo: nuevos de hoy, míos y cerrados (ganados o
+  // perdidos). Se calculan dentro de lo ya filtrado por canal/búsqueda/etapa.
+  const fila = porLlegada(filtrado.filter(esDeFila));
+  const mias = filtrado.filter((c) => esMia(c, currentUserId));
+  const cerradas = filtrado.filter(estaCerrada);
   const visible =
-    filter === "esperando"
-      ? esperando
-      : fijadosPrimero(filter === "unread" ? filtrado.filter((c) => c.unreadCount > 0) : filtrado);
+    filter === "fila"
+      ? fijadosPrimero(fila)
+      : filter === "mias"
+        ? fijadosPrimero(mias)
+        : filter === "cerradas"
+          ? fijadosPrimero(cerradas)
+          : fijadosPrimero(
+              filter === "unread"
+                ? filtrado.filter((c) => c.unreadCount > 0)
+                : filtrado
+            );
   visibleRef.current = visible.map((c) => c.id);
-  const pestanas: { id: typeof filter; label: string; count: number }[] = [
-    { id: "all", label: "Todas", count: filtrado.length },
-    { id: "unread", label: "No leídas", count: unreadCount },
-    { id: "esperando", label: "Esperando", count: esperando.length },
-  ];
-  const nFiltros = (stage !== "all" ? 1 : 0) + (soloPorVencer ? 1 : 0) + (soloAnuncios ? 1 : 0);
+  const conteoPorVista: Record<VistaBandeja, number> = {
+    all: filtrado.length,
+    fila: fila.length,
+    mias: mias.length,
+    unread: unreadCount,
+    cerradas: cerradas.length,
+  };
+  const pestanas = VISTAS_BANDEJA.map((v) => ({
+    ...v,
+    count: conteoPorVista[v.id],
+  }));
+  const vistaActual =
+    VISTAS_BANDEJA.find((v) => v.id === filter) ?? VISTAS_BANDEJA[0]!;
+  const nFiltros =
+    (stage !== "all" ? 1 : 0) +
+    (etiqueta !== null ? 1 : 0) +
+    (soloPorVencer ? 1 : 0) +
+    (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
     setStage("all");
+    setEtiqueta(null);
     setSoloPorVencer(false);
     setSoloAnuncios(false);
   }
@@ -302,172 +341,314 @@ export function ConversationList({
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col bg-background lg:tarjeta lg:overflow-hidden">
-      <header className="border-b px-4 pb-3 pt-3.5">
+      <header className="border-b px-4 py-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-[17px] font-bold tracking-tight">Bandeja</h2>
-          <span className="font-mono text-[12px] text-text-3">{conversations.length}</span>
-          {multiChannel && (
-            <div className="ml-auto flex items-center gap-1">
-              {channels.map((ch) => {
-                const on = inbox === ch;
-                return (
-                  <button
-                    key={ch}
-                    onClick={() => setInbox(on ? "all" : ch)}
-                    aria-pressed={on}
-                    title={
-                      on
-                        ? "Ver todas las bandejas"
-                        : `Ver solo ${CHANNEL_LABEL[ch]}`
-                    }
-                    className={cn(
-                      "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
-                      FOCO_SEPARADO,
-                      on
-                        ? "border-brand bg-brand-veil text-foreground"
-                        : "text-text-3 hover:bg-accent",
-                      inbox !== "all" && !on && "opacity-45"
-                    )}
-                  >
-                    <ChannelBadge
-                      channel={ch}
-                      className="h-[13px] w-[13px] rounded-[4px]"
-                    />
-                    {inboxCount(ch)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </header>
+          <h2 className="flex min-w-0 items-center gap-1.5 text-[16px] font-bold tracking-tight">
+            <span className="text-[15px] leading-none" aria-hidden="true">
+              {vistaActual.emoji}
+            </span>
+            <span className="truncate">{vistaActual.label}</span>
+          </h2>
+          <span className="font-mono text-[12px] text-text-3">{visible.length}</span>
+          <div className="ml-auto flex items-center gap-1.5">
+            {multiChannel && (
+              <div className="flex items-center gap-1">
+                {channels.map((ch) => {
+                  const on = inbox === ch;
+                  return (
+                    <button
+                      key={ch}
+                      onClick={() => setInbox(on ? "all" : ch)}
+                      aria-pressed={on}
+                      title={
+                        on
+                          ? "Ver todas las bandejas"
+                          : `Ver solo ${CHANNEL_LABEL[ch]}`
+                      }
+                      className={cn(
+                        "flex items-center gap-1 rounded-full border py-[3px] pl-[5px] pr-2 text-[11.5px] font-medium transition-colors",
+                        FOCO_SEPARADO,
+                        on
+                          ? "border-brand bg-brand-veil text-foreground"
+                          : "text-text-3 hover:bg-accent",
+                        inbox !== "all" && !on && "opacity-45"
+                      )}
+                    >
+                      <ChannelBadge
+                        channel={ch}
+                        className="h-[13px] w-[13px] rounded-[4px]"
+                      />
+                      {inboxCount(ch)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-      {/* 052 (enmienda) — «Todas | No leídas» y un solo botón «Filtrar»: la
-          etapa, «Por vencer» y «De anuncios» viven en su menú, y lo elegido
-          se ve abajo como etiquetas que se quitan con ✕. */}
-      <div className="border-b px-4">
-        {/* 077 — Con «Esperando» son tres pestañas: más juntas, y «Filtrar»
-            queda en su icono para que quepa en el celular. */}
-        <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="Qué conversaciones ver" className="flex min-w-0 items-center gap-3">
-            {pestanas.map((f) => (
+            <div ref={menuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuFiltros((v) => !v)}
+                aria-expanded={menuFiltros}
+                aria-haspopup="dialog"
+                aria-label={nFiltros > 0 ? `Filtrar · ${nFiltros} activo(s)` : "Filtrar"}
+                title={nFiltros > 0 ? `Filtros (${nFiltros} activo${nFiltros > 1 ? "s" : ""})` : "Filtrar conversaciones"}
+                className={cn(
+                  "relative flex h-7 w-7 items-center justify-center rounded-full border transition-all select-none cursor-pointer",
+                  FOCO_SEPARADO,
+                  nFiltros > 0
+                    ? "border-brand bg-brand text-brand-fg shadow-xs"
+                    : "border-border/80 bg-chip text-text-2 hover:bg-subtle hover:text-foreground"
+                )}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} />
+                {nFiltros > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-text px-1 font-mono text-[9px] font-bold text-brand-tint ring-1 ring-background">
+                    {nFiltros}
+                  </span>
+                )}
+              </button>
+              {menuFiltros && (
+                <div
+                  role="dialog"
+                  aria-label="Filtros de la bandeja"
+                  className="absolute right-0 top-full z-30 mt-2 w-[min(320px,calc(100vw-2rem))] space-y-3.5 rounded-2xl border border-border-strong bg-popover p-3.5 text-popover-foreground shadow-pop"
+                >
+                  <div className="flex items-center justify-between border-b border-border pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <SlidersHorizontal className="h-4 w-4 text-brand" strokeWidth={2} />
+                      <span className="text-[13px] font-bold">Filtros</span>
+                      {nFiltros > 0 && (
+                        <span className="rounded-full bg-brand-tint px-2 py-0.5 text-[11px] font-semibold text-brand-text">
+                          {nFiltros} activo{nFiltros > 1 ? "s" : ""}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {nFiltros > 0 && (
+                        <button
+                          type="button"
+                          onClick={limpiarFiltros}
+                          className="text-[11.5px] font-medium text-brand hover:underline"
+                        >
+                          Limpiar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMenuFiltros(false)}
+                        aria-label="Cerrar filtros"
+                        className="rounded-full p-1 text-text-3 hover:bg-subtle hover:text-foreground"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {stages.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="kicker text-[11px] text-text-3">Etapa</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setStage("all")}
+                          aria-pressed={stage === "all"}
+                          className={cn(
+                            "rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-all",
+                            stage === "all"
+                              ? "border-brand bg-brand-tint text-brand-text font-semibold shadow-xs"
+                              : "border-border bg-background text-text-2 hover:bg-subtle"
+                          )}
+                        >
+                          Toda etapa
+                        </button>
+                        {stages.map((s) => {
+                          const seleccionada = stage === s;
+                          return (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setStage(seleccionada ? "all" : s)}
+                              aria-pressed={seleccionada}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-all",
+                                seleccionada
+                                  ? "border-brand bg-brand-tint text-brand-text font-semibold shadow-xs"
+                                  : "border-border bg-background text-text-2 hover:bg-subtle"
+                              )}
+                            >
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ background: STAGE_DOT[s] ?? STAGE_DOT_FALLBACK }}
+                              />
+                              <span>{s}</span>
+                              {seleccionada && <Check className="h-3 w-3 shrink-0" strokeWidth={2.4} />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {(etiquetasDisponibles.length > 0 || etiqueta !== null) && (
+                    <div className="space-y-1.5">
+                      <span className="kicker text-[11px] text-text-3">Etiquetas</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEtiqueta(null)}
+                          aria-pressed={etiqueta === null}
+                          className={cn(
+                            "rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-all",
+                            etiqueta === null
+                              ? "border-brand bg-brand-tint text-brand-text font-semibold shadow-xs"
+                              : "border-border bg-background text-text-2 hover:bg-subtle"
+                          )}
+                        >
+                          Todas
+                        </button>
+                        {etiquetasDisponibles.map((t) => {
+                          const seleccionada = etiqueta === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() =>
+                                setEtiqueta(seleccionada ? null : t.id)
+                              }
+                              aria-pressed={seleccionada}
+                              className={cn(
+                                "inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-all",
+                                seleccionada
+                                  ? "border-brand bg-brand-tint text-brand-text font-semibold ring-1 ring-brand/30"
+                                  : "border-border bg-background text-text-2 hover:bg-subtle"
+                              )}
+                            >
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: t.color }}
+                              />
+                              <span className="truncate">{t.name}</span>
+                              {seleccionada && <Check className="h-3 w-3 shrink-0" strokeWidth={2.4} />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {(venciendo.length > 0 || soloPorVencer || deAnuncios.length > 0 || soloAnuncios) && (
+                    <div className="space-y-1.5 border-t border-border pt-2.5">
+                      <span className="kicker text-[11px] text-text-3">Opciones</span>
+                      <div className="space-y-1.5">
+                        {(venciendo.length > 0 || soloPorVencer) && (
+                          <button
+                            type="button"
+                            onClick={() => setSoloPorVencer((v) => !v)}
+                            aria-pressed={soloPorVencer}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-xl border p-2 text-left text-[12px] transition-all",
+                              soloPorVencer
+                                ? "border-brand bg-brand-tint text-brand-text font-semibold"
+                                : "border-border bg-background text-text-2 hover:bg-subtle"
+                            )}
+                          >
+                            <span className="flex items-center gap-2">
+                              <Clock3 className="h-3.5 w-3.5 text-warning" strokeWidth={1.8} />
+                              <span>Por vencer ventana (2 h)</span>
+                            </span>
+                            <span className="font-mono text-[11px] text-text-3">{venciendo.length}</span>
+                          </button>
+                        )}
+                        {(deAnuncios.length > 0 || soloAnuncios) && (
+                          <button
+                            type="button"
+                            onClick={() => setSoloAnuncios((v) => !v)}
+                            aria-pressed={soloAnuncios}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-xl border p-2 text-left text-[12px] transition-all",
+                              soloAnuncios
+                                ? "border-brand bg-brand-tint text-brand-text font-semibold"
+                                : "border-border bg-background text-text-2 hover:bg-subtle"
+                            )}
+                          >
+                            <span className="flex items-center gap-2">
+                              <Megaphone className="h-3.5 w-3.5 text-brand" strokeWidth={1.8} />
+                              <span>De anuncios de Meta</span>
+                            </span>
+                            <span className="font-mono text-[11px] text-text-3">{deAnuncios.length}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {stages.length === 0 && venciendo.length === 0 && deAnuncios.length === 0 && (
+                    <p className="text-center text-[12px] text-text-3">No hay filtros adicionales disponibles.</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* En móvil/tablet las listas se muestran en tira horizontal con emojis;
+            en escritorio viven en el sidebar lateral izquierdo. */}
+        <div
+          role="tablist"
+          aria-label="Qué conversaciones ver"
+          className="mt-2.5 flex items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
+        >
+          {pestanas.map((f) => {
+            const activo = filter === f.id;
+            return (
               <button
                 key={f.id}
                 role="tab"
-                aria-selected={filter === f.id}
+                aria-selected={activo}
                 onClick={() => setFilter(f.id)}
                 className={cn(
-                  "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-[13px] font-semibold transition-colors",
+                  "flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium transition-all select-none cursor-pointer",
                   FOCO_SEPARADO,
-                  filter === f.id
-                    ? "border-brand text-foreground"
-                    : "border-transparent text-text-3 hover:text-foreground"
+                  activo
+                    ? "bg-brand text-brand-fg font-semibold shadow-xs"
+                    : "bg-chip text-text-2 border border-border/80 hover:bg-subtle hover:text-foreground"
                 )}
               >
-                {f.label}
-                <span
-                  data-pestana-count={f.id}
-                  className={cn(
-                    "font-mono text-[11px] font-medium",
-                    f.id === "esperando" && f.count > 0 ? "font-bold text-danger-text" : "text-text-3"
-                  )}
-                >
-                  {f.count}
+                <span className="text-[13px] leading-none" aria-hidden="true">
+                  {f.emoji}
                 </span>
-              </button>
-            ))}
-          </div>
-
-          <div ref={menuRef} className="relative ml-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => setMenuFiltros((v) => !v)}
-              aria-expanded={menuFiltros}
-              aria-haspopup="dialog"
-              aria-label={nFiltros > 0 ? `Filtrar · ${nFiltros}` : "Filtrar"}
-              title="Filtrar"
-              className={cn(
-                "flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[12.5px] font-semibold transition-colors",
-                FOCO_SEPARADO,
-                nFiltros > 0 ? "text-brand-ink" : "text-text-2 hover:bg-subtle hover:text-foreground"
-              )}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.9} />
-              {nFiltros > 0 && `· ${nFiltros}`}
-            </button>
-            {menuFiltros && (
-              <div
-                role="dialog"
-                aria-label="Filtros de la bandeja"
-                className="absolute right-0 top-full z-30 mt-1 w-[min(280px,calc(100vw-2rem))] space-y-3 rounded-xl border border-border-strong bg-popover p-3 text-popover-foreground shadow-xl"
-              >
-                {stages.length > 0 && (
-                  <label className="block space-y-1">
-                    <span className="kicker text-text-3">Etapa</span>
-                    <select
-                      value={stage}
-                      onChange={(e) => setStage(e.target.value)}
-                      aria-label="Filtrar por etapa del embudo"
-                      className={cn(
-                        "w-full rounded-md border border-border-strong bg-background px-2 py-1.5 text-[13px]",
-                        FOCO_SEPARADO
-                      )}
-                    >
-                      <option value="all">Toda etapa</option>
-                      {stages.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {/* Como antes: sin ninguna, la casilla no aparece (salvo que esté marcada). */}
-                {(venciendo.length > 0 || soloPorVencer) && (
-                  <label className="flex cursor-pointer items-center gap-2 text-[13px]">
-                    <input
-                      type="checkbox"
-                      checked={soloPorVencer}
-                      onChange={(e) => setSoloPorVencer(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--accent)]"
-                    />
-                    <span className="flex-1">Por vencer</span>
-                    <span className="font-mono text-[11px] text-text-3">{venciendo.length}</span>
-                  </label>
-                )}
-                {(deAnuncios.length > 0 || soloAnuncios) && (
-                  <label className="flex cursor-pointer items-center gap-2 text-[13px]">
-                    <input
-                      type="checkbox"
-                      checked={soloAnuncios}
-                      onChange={(e) => setSoloAnuncios(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--accent)]"
-                    />
-                    <span className="flex-1">De anuncios</span>
-                    <span className="font-mono text-[11px] text-text-3">{deAnuncios.length}</span>
-                  </label>
-                )}
-                {stages.length === 0 && venciendo.length === 0 && deAnuncios.length === 0 && nFiltros === 0 && (
-                  <p className="text-[13px] text-text-3">Todavía no hay nada por qué filtrar.</p>
-                )}
-                {nFiltros > 0 && (
-                  <button
-                    type="button"
-                    onClick={limpiarFiltros}
-                    className="block w-full text-right text-[12.5px] font-semibold text-brand-ink hover:underline"
+                <span>{f.label}</span>
+                {f.count > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.2 font-mono text-[10.5px] font-medium",
+                      activo
+                        ? "bg-black/15 text-brand-fg dark:bg-white/20"
+                        : "text-text-3 font-normal"
+                    )}
                   >
-                    Limpiar filtros
-                  </button>
+                    {f.count}
+                  </span>
                 )}
-              </div>
-            )}
-          </div>
+              </button>
+            );
+          })}
         </div>
 
         {nFiltros > 0 && (
-          <div className="flex flex-wrap gap-1.5 pb-2.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-medium text-text-3">Filtros:</span>
             {stage !== "all" && (
               <FiltroPuesto texto={`Etapa: ${stage}`} onQuitar={() => setStage("all")} />
+            )}
+            {etiqueta !== null && (
+              <FiltroPuesto
+                texto={`Etiqueta: ${
+                  etiquetasDisponibles.find((t) => t.id === etiqueta)?.name ?? "…"
+                }`}
+                onQuitar={() => setEtiqueta(null)}
+              />
             )}
             {soloPorVencer && (
               <FiltroPuesto texto="Por vencer" onQuitar={() => setSoloPorVencer(false)} />
@@ -475,9 +656,16 @@ export function ConversationList({
             {soloAnuncios && (
               <FiltroPuesto texto="De anuncios" onQuitar={() => setSoloAnuncios(false)} />
             )}
+            <button
+              type="button"
+              onClick={limpiarFiltros}
+              className="text-[11px] font-medium text-brand hover:underline"
+            >
+              Borrar todos
+            </button>
           </div>
         )}
-      </div>
+      </header>
 
       <div className="flex-1 overflow-y-auto">
         {/* 079 — Desde 3 letras, los mensajes van en su propia sección, debajo:
@@ -496,9 +684,15 @@ export function ConversationList({
             nFiltros === 0 &&
             !conversations.some((c) => c.channel === inbox)
               ? `Nadie ha escrito por ${CHANNEL_LABEL[inbox]} todavía.`
-              : filter === "esperando"
-                ? "Nadie espera a una persona ahora mismo."
-                : "Sin resultados para este filtro."}
+              : filter === "fila"
+                ? "No hay conversaciones nuevas hoy."
+                : filter === "mias"
+                  ? "No tienes conversaciones asignadas."
+                  : filter === "cerradas"
+                    ? "Todavía no hay conversaciones cerradas."
+                    : filter === "unread"
+                      ? "No hay conversaciones sin leer."
+                      : "Sin resultados para este filtro."}
           </p>
         ) : (
           <ul data-lista-chats>
@@ -573,7 +767,7 @@ export function ConversationList({
                           </span>
                         )}
                       </span>
-                      <span className="mt-1.5 flex items-center gap-1.5">
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {c.stageName && (
                           <span className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-chip px-2 py-0.5 text-[11px] font-medium text-text-2">
                             <span
@@ -583,6 +777,41 @@ export function ConversationList({
                               }}
                             />
                             {c.stageName}
+                          </span>
+                        )}
+                        {c.tags.slice(0, 2).map((t) => (
+                          <span
+                            key={t.id}
+                            title={t.name}
+                            className="inline-flex max-w-[130px] items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: t.color,
+                              color: textoLegibleSobre(t.color),
+                            }}
+                          >
+                            <span className="truncate">{t.name}</span>
+                          </span>
+                        ))}
+                        {c.tags.length > 2 && (
+                          <span
+                            className="inline-flex items-center rounded-full border border-border-strong bg-chip px-1.5 py-0.5 text-[11px] font-semibold text-text-2"
+                            title={c.tags.slice(2).map((t) => t.name).join(", ")}
+                          >
+                            +{c.tags.length - 2}
+                          </span>
+                        )}
+                        {c.closedAt && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-brand/25 bg-brand-tint px-2 py-0.5 text-[11px] font-medium text-brand-text">
+                            Cerrada
+                          </span>
+                        )}
+                        {c.assignedUserId && c.assignedUserName && (
+                          <span
+                            title={`Asignada a ${c.assignedUserName}`}
+                            className="inline-flex max-w-[150px] items-center gap-1 rounded-full border border-info-soft bg-info-tint px-2 py-0.5 text-[11px] font-medium text-info-text"
+                          >
+                            <UserCheck className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+                            <span className="truncate">{c.assignedUserName}</span>
                           </span>
                         )}
                         {porVencer(c) && (
@@ -651,13 +880,13 @@ export function ConversationList({
 /** 052 (enmienda) — Un filtro puesto desde «Filtrar», con su ✕ para quitarlo. */
 function FiltroPuesto({ texto, onQuitar }: { texto: string; onQuitar: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-brand-soft bg-brand-tint py-0.5 pl-2.5 pr-1 text-[12px] font-semibold text-brand-text">
-      {texto}
+    <span className="inline-flex items-center gap-1 rounded-full border border-brand/25 bg-brand-tint py-0.5 pl-2.5 pr-1.5 text-[11.5px] font-medium text-brand-text transition-colors">
+      <span>{texto}</span>
       <button
         type="button"
         onClick={onQuitar}
         aria-label={`Quitar filtro ${texto}`}
-        className="rounded-full p-0.5 hover:bg-brand-soft"
+        className="rounded-full p-0.5 text-brand-text/75 hover:bg-brand/15 hover:text-brand-text"
       >
         <X className="h-3 w-3" strokeWidth={2.2} />
       </button>

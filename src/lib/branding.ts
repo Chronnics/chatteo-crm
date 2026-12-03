@@ -2,7 +2,7 @@ import { DEFAULT_CURRENCY, isCurrency, type Currency } from "@/lib/money";
 
 /**
  * White-label: nombre del CRM, acento y moneda por organización.
- * Presets sobrios del sistema Atlas; para un color personalizado se derivan
+ * Presets de la paleta de WhatsApp; para un color personalizado se derivan
  * hover/soft/tint/text y la tinta encima (blanca o casi negra) pasa AA.
  */
 
@@ -45,39 +45,43 @@ export type Branding = {
 };
 
 export const DEFAULT_BRANDING: Branding = {
-  name: "Vocero",
-  // El azul eléctrico de vocerocrm.com: la instancia recién instalada se ve
-  // igual que la landing. Una agencia lo cambia en Configuración → Marca.
-  accent: "#0d5bff",
+  name: "Chatteo",
+  // Verde WhatsApp: la instancia recién instalada usa la paleta de la app que
+  // el negocio ya conoce. Una agencia lo cambia en Configuración → Marca.
+  accent: "#008069",
   currency: DEFAULT_CURRENCY,
   favicon: null,
 };
 
 /**
- * Presets. El primero es la marca Vocero (valores exactos de la landing); los
- * demás son los tonos sobrios del handoff Atlas, que siguen disponibles para
- * quien quiera un CRM más discreto.
+ * Presets. El primero es el verde WhatsApp de la marca; los demás son los
+ * tonos oficiales de WhatsApp (claro, azulado, profundo y la palomita azul),
+ * más un grafito neutro para quien quiera un CRM más discreto.
  */
 export const ACCENT_PRESETS: Record<string, { label: string; set: AccentSet }> = {
-  "#0d5bff": {
-    label: "Azul Vocero",
-    set: { accent: "#0d5bff", hover: "#0a4de6", soft: "#d3e2ff", tint: "#ebf1ff", text: "#0038d8", fg: "#ffffff" },
+  "#008069": {
+    label: "Verde WhatsApp",
+    set: { accent: "#008069", hover: "#006b58", soft: "#bfe5dd", tint: "#e6f4f1", text: "#006b58", fg: "#ffffff" },
   },
-  "#3f5972": {
-    label: "Azul acero",
-    set: { accent: "#3f5972", hover: "#334a60", soft: "#dde5ee", tint: "#f3f6f9", text: "#2b4056", fg: "#ffffff" },
+  "#25d366": {
+    label: "Verde claro",
+    set: { accent: "#25d366", hover: "#1fbe5a", soft: "#c8f5d8", tint: "#e9fbf0", text: "#0b7a3a", fg: "#0f1419" },
+  },
+  "#0f8174": {
+    label: "Verde azulado",
+    set: { accent: "#0f8174", hover: "#0c7267", soft: "#c3e7e2", tint: "#e7f5f2", text: "#0b6b60", fg: "#ffffff" },
+  },
+  "#075e54": {
+    label: "Verde profundo",
+    set: { accent: "#075e54", hover: "#054c44", soft: "#bfd9d5", tint: "#e6f0ee", text: "#075e54", fg: "#ffffff" },
+  },
+  "#34b7f1": {
+    label: "Azul palomita",
+    set: { accent: "#34b7f1", hover: "#1fa9e6", soft: "#c9eefa", tint: "#eaf8fe", text: "#0b6f95", fg: "#0f1419" },
   },
   "#4b5563": {
     label: "Grafito",
     set: { accent: "#4b5563", hover: "#3b4350", soft: "#e2e5ea", tint: "#f4f5f7", text: "#333a45", fg: "#ffffff" },
-  },
-  "#3f6b66": {
-    label: "Verde apagado",
-    set: { accent: "#3f6b66", hover: "#335752", soft: "#dcebe8", tint: "#f2f8f6", text: "#2b4a46", fg: "#ffffff" },
-  },
-  "#5f5470": {
-    label: "Ciruela",
-    set: { accent: "#5f5470", hover: "#4d4459", soft: "#e6e1ec", tint: "#f6f4f8", text: "#443c52", fg: "#ffffff" },
   },
 };
 
@@ -132,15 +136,15 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 /** Fondo de referencia del tema oscuro (debe seguir a `--bg` de globals.css). */
-const DARK_BG: Rgb = { r: 0x1a, g: 0x23, b: 0x20 };
+const DARK_BG: Rgb = { r: 0x11, g: 0x1b, b: 0x21 };
 
 /**
  * Fondo de referencia de la barra lateral (debe seguir a `--bg` de `.nav-dark`).
- * La barra es azul marino fijo en los dos temas, así que su acento se calcula
- * contra ella y no contra la página: si siguiera a DARK_BG, cambiar el tema
- * oscuro repintaría también la barra del tema claro.
+ * La barra es verde profundo fija en los dos temas, así que su acento se
+ * calcula contra ella y no contra la página: si siguiera a DARK_BG, cambiar el
+ * tema oscuro repintaría también la barra del tema claro.
  */
-const NAV_BG: Rgb = { r: 0x0b, g: 0x13, b: 0x27 };
+const NAV_BG: Rgb = { r: 0x07, g: 0x5e, b: 0x54 };
 
 /** Tinta ENCIMA del acento: blanco solo si pasa AA (4.5:1), si no, casi negro. */
 const INK_ON_LIGHT = "#0f1419";
@@ -166,9 +170,9 @@ function inkPasses(base: Rgb): boolean {
  */
 type DarkRecipe = { bg: Rgb; minContrast: number; soft: number; tint: number; text: number };
 
-// Página oscura: con 3:1 el azul Vocero conserva la tinta blanca (4.5:1); el
-// tint más denso (0.78) hace que la fila seleccionada se vea sin leer el color
-// del texto (≥ 1.25:1 contra el fondo).
+// Página oscura: con 3:1 el verde WhatsApp conserva la tinta blanca (4.5:1);
+// el tint más denso (0.78) hace que la fila seleccionada se vea sin leer el
+// color del texto (≥ 1.25:1 contra el fondo).
 const PAGE_DARK: DarkRecipe = { bg: DARK_BG, minContrast: 3, soft: 0.56, tint: 0.72, text: 0.34 };
 // Barra lateral: la receta de siempre, para que se vea igual que antes.
 const NAV_DARK: DarkRecipe = { bg: NAV_BG, minContrast: 3.5, soft: 0.72, tint: 0.88, text: 0.28 };
@@ -185,7 +189,12 @@ function darkAccentSet(accentHex: string, r: DarkRecipe): AccentSet {
   }
   const tint = mix(base, r.bg, r.tint);
   let text = mix(base, WHITE, r.text);
-  while (contrast(text, tint) < 4.5 && luminance(text) < 0.95) {
+  // El piso se mide sobre los hex YA redondeados: redondear puede bajar el
+  // contraste unas centésimas (p. ej. el azul de la palomita quedaba en
+  // 4.49), y lo que importa es el color que de verdad se pinta.
+  const textoHex = () => hexToRgb(rgbToHex(text));
+  const tintHex = hexToRgb(rgbToHex(tint));
+  while (contrast(textoHex(), tintHex) < 4.5 && luminance(text) < 0.95) {
     text = mix(text, WHITE, 0.1);
   }
   return {

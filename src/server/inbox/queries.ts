@@ -4,7 +4,10 @@ import { scoped } from "@/lib/db/tenant";
 import { isWindowOpen, replyWindow, windowRemainingMs } from "@/server/inbox/window";
 import { capabilitiesFor, windowMsFor } from "@/server/channels/capabilities";
 import type { ConversationDto } from "@/lib/types";
+import type { EtiquetaDto } from "@/lib/etiquetas";
 import { businessTimezone } from "@/server/analytics/period";
+import { todayInTz, zonedWallClockToUtc } from "@/lib/time/slots";
+import { etiquetasPorConversacion } from "@/server/etiquetas";
 import { finDePausa, type DuracionPausa } from "@/server/inbox/reactivacion";
 import { aFecha, esperaConVentana, esperaDesdeSql } from "@/server/inbox/esperando";
 import type { EsperaDto } from "@/lib/esperando";
@@ -61,19 +64,39 @@ export async function listConversations(
     order by m.created_at desc
     limit 1
   )`;
-  const stageSql = sql<string | null>`(
-    select s.name from lead l
-    join pipeline_stage s on s.id = l.stage_id
-    where l.contact_id = ${schema.contact.id}
+  // La «Fila» son los chats donde el cliente escribió por primera vez HOY.
+  // El primer entrante no se puede deducir de `last_inbound_at` (que avanza
+  // con cada mensaje) ni de `conversation.created_at` (puede nacer de un
+  // saliente): se pregunta a los mensajes.
+  const firstInboundSql = sql<string | null>`(
+    select m.created_at
+    from message m
+    where m.organization_id = ${schema.conversation.organizationId}
+      and m.conversation_id = ${schema.conversation.id}
+      and m.direction = 'in'
+    order by m.created_at asc
     limit 1
   )`;
+
+  // La zona del negocio decide dónde empieza «hoy»; la lista no debe cambiar
+  // de criterio solo porque el servidor corra en UTC.
+  const [tz, etiquetas] = await Promise.all([
+    businessTimezone(organizationId),
+    etiquetasPorConversacion(organizationId),
+  ]);
+  const inicioHoy = zonedWallClockToUtc(todayInTz(ahora, tz), "00:00", tz);
 
   const rows = await db
     .select({
       conversation: schema.conversation,
       contact: schema.contact,
       preview: previewSql,
-      stageName: stageSql,
+      stageName: schema.pipelineStage.name,
+      stageKind: schema.pipelineStage.kind,
+      leadId: schema.lead.id,
+      assignedUserId: schema.lead.assignedUserId,
+      assignedUserName: schema.user.name,
+      firstInboundAt: firstInboundSql,
       anuncio: anuncioDeLista,
       // 077: desde cuándo espera a una persona. Las subconsultas solo corren
       // para las que pueden estar esperando: las demás cortan en el `case`.
@@ -84,6 +107,18 @@ export async function listConversations(
       schema.contact,
       eq(schema.conversation.contactId, schema.contact.id)
     )
+    .leftJoin(
+      schema.lead,
+      and(
+        eq(schema.lead.contactId, schema.contact.id),
+        eq(schema.lead.organizationId, schema.conversation.organizationId)
+      )
+    )
+    .leftJoin(
+      schema.pipelineStage,
+      eq(schema.pipelineStage.id, schema.lead.stageId)
+    )
+    .leftJoin(schema.user, eq(schema.user.id, schema.lead.assignedUserId))
     .leftJoin(schema.adAttribution, anuncioDeLaConversacion)
     .where(
       scoped(
@@ -95,16 +130,28 @@ export async function listConversations(
     )
     .orderBy(desc(sql`coalesce(${schema.conversation.lastMessageAt}, ${schema.conversation.createdAt})`));
 
-  return rows.map((r) =>
-    serializeConversation(
+  return rows.map((r) => {
+    const firstInbound = aFecha(r.firstInboundAt);
+    return serializeConversation(
       r.conversation,
       r.contact,
       r.preview,
       r.stageName,
       aAnuncioDeLista(r.anuncio),
-      esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora })
-    )
-  );
+      esperaConVentana(r.conversation, aFecha(r.esperaDesde), { ahora }),
+      {
+        leadId: r.leadId,
+        stageKind: r.stageKind,
+        assignedUserId: r.assignedUserId,
+        assignedUserName: r.assignedUserName,
+        firstInboundAt: firstInbound?.toISOString() ?? null,
+        nuevoHoy: Boolean(
+          firstInbound && inicioHoy && firstInbound >= inicioHoy
+        ),
+        tags: etiquetas.get(r.conversation.id) ?? [],
+      }
+    );
+  });
 }
 
 export async function getConversation(
@@ -160,6 +207,16 @@ export async function listMessages(
     .orderBy(schema.message.createdAt);
 }
 
+export type ConversationExtra = {
+  leadId?: string | null;
+  stageKind?: "open" | "won" | "lost" | null;
+  assignedUserId?: string | null;
+  assignedUserName?: string | null;
+  firstInboundAt?: string | null;
+  nuevoHoy?: boolean;
+  tags?: EtiquetaDto[];
+};
+
 export function serializeConversation(
   c: typeof schema.conversation.$inferSelect,
   contact: typeof schema.contact.$inferSelect,
@@ -171,7 +228,8 @@ export function serializeConversation(
    * sola conversación (el PATCH) lo deja en null: la Bandeja relee la lista
    * con el evento que publica.
    */
-  espera: EsperaDto | null = null
+  espera: EsperaDto | null = null,
+  extra: ConversationExtra = {}
 ): ConversationDto {
   const caps = capabilitiesFor(c.channel);
   // 024: la extensión humana solo existe en los canales que la declaran.
@@ -184,6 +242,14 @@ export function serializeConversation(
     channel: c.channel,
     contact: { id: contact.id, name: contact.name, phone: contact.phone },
     stageName,
+    stageKind: extra.stageKind ?? null,
+    leadId: extra.leadId ?? null,
+    assignedUserId: extra.assignedUserId ?? null,
+    assignedUserName: extra.assignedUserName ?? null,
+    firstInboundAt: extra.firstInboundAt ?? null,
+    nuevoHoy: extra.nuevoHoy ?? false,
+    tags: extra.tags ?? [],
+    closedAt: c.closedAt?.toISOString() ?? null,
     aiEnabled: c.aiEnabled,
     handoffAt: c.handoffAt?.toISOString() ?? null,
     aiPausedUntil: c.aiPausedUntil?.toISOString() ?? null,

@@ -9,7 +9,9 @@ import {
   ChevronRight,
   Inbox,
   Power,
+  Tag,
   Trash2,
+  UserCheck,
   UserRound,
 } from "lucide-react";
 import {
@@ -26,6 +28,11 @@ import type {
   StageDto,
 } from "@/lib/types";
 import { cn, formatPhone } from "@/lib/utils";
+import {
+  textoLegibleSobre,
+  TOPE_ETIQUETAS_POR_CHAT,
+  type EtiquetaDto,
+} from "@/lib/etiquetas";
 import { AnuncioOrigen } from "@/components/anuncio-origen";
 import { ContactAvatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
@@ -53,14 +60,26 @@ function textoPausaHasta(iso: string | null): string {
   return mismoDia ? `En pausa hasta las ${hora}` : `En pausa hasta mañana, ${hora}`;
 }
 
+/** Miembro del equipo tal como lo devuelve `/api/settings/team`. */
+type MiembroEquipo = {
+  id: string;
+  userId: string;
+  name: string;
+  role: string;
+};
+
 export function ContactPanel({
   conversation,
+  currentUserId = null,
   refreshKey = 0,
   onPatchConversation,
+  onRefresh,
   onDeleteConversation,
   onClose,
 }: {
   conversation: ConversationDto;
+  /** Quién mira: se marca «(yo)» en el selector de asignación. */
+  currentUserId?: string | null;
   /** Aumenta con cada evento SSE relevante: dispara un refetch en vivo. */
   refreshKey?: number;
   onPatchConversation: (patch: {
@@ -69,6 +88,8 @@ export function ContactPanel({
     /** 076 — Cuánto dura la pausa al apagar la IA. */
     pauseFor?: DuracionPausa;
   }) => Promise<void>;
+  /** Recarga la lista de la Bandeja tras etiquetar o asignar. */
+  onRefresh?: () => void;
   /** 026 — Ausente = quien mira no puede eliminar: no se le ofrece. */
   onDeleteConversation?: (alsoContact: boolean) => Promise<string | null>;
   onClose: () => void;
@@ -89,6 +110,18 @@ export function ContactPanel({
   // pero apagado, o nadie (bandeja manual). Sin esto, el toggle diría
   // «Respondiendo» cuando no contesta nadie.
   const [brain, setBrain] = useState<BrainStatusDto | null>(null);
+  // Etiquetas y asignación: catálogo del negocio y estado de ESTE chat.
+  const [etiquetasCatalogo, setEtiquetasCatalogo] = useState<EtiquetaDto[]>([]);
+  const [tagIds, setTagIds] = useState<string[]>(
+    conversation.tags.map((t) => t.id)
+  );
+  const [eligiendoEtiquetas, setEligiendoEtiquetas] = useState(false);
+  const [guardandoEtiquetas, setGuardandoEtiquetas] = useState(false);
+  const [miembros, setMiembros] = useState<MiembroEquipo[]>([]);
+  const [asignado, setAsignado] = useState<string | null>(
+    conversation.assignedUserId
+  );
+  const [guardandoAsignacion, setGuardandoAsignacion] = useState(false);
 
   const contactId = conversation.contact.id;
 
@@ -112,10 +145,12 @@ export function ContactPanel({
   // Carga inicial (incluye notas): se re-ejecuta al cambiar de contacto.
   const refetch = useCallback(async () => {
     void loadBrain();
-    const [detail, stagesRes] = await Promise.all([
+    const [detail, stagesRes, tagsRes, teamRes] = await Promise.all([
       fetch(`/api/contacts/${contactId}`).then((r) => (r.ok ? r.json() : null)),
       fetch("/api/pipeline/stages").then((r) => (r.ok ? r.json() : null)),
-    ]).catch(() => [null, null]);
+      fetch("/api/tags").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings/team").then((r) => (r.ok ? r.json() : null)),
+    ]).catch(() => [null, null, null, null]);
     if (detail) {
       setNotes(detail.contact?.notes ?? "");
       setFicha(detail.contact?.ficha ?? {});
@@ -124,6 +159,8 @@ export function ContactPanel({
       setAnuncio(detail.anuncio ?? null);
     }
     if (stagesRes) setStages(stagesRes.stages);
+    if (tagsRes) setEtiquetasCatalogo(tagsRes.tags ?? []);
+    if (teamRes) setMiembros(teamRes.members ?? []);
     setNotesLoaded(true);
   }, [contactId, loadBrain]);
 
@@ -159,6 +196,13 @@ export function ContactPanel({
     void refreshLive();
   }, [refreshKey, notesLoaded, refreshLive]);
 
+  // La lista es la fuente de verdad: si otro miembro etiqueta o asigna, el
+  // evento SSE la recarga y el panel se sincroniza sin recargar la página.
+  useEffect(() => {
+    setTagIds(conversation.tags.map((t) => t.id));
+    setAsignado(conversation.assignedUserId);
+  }, [conversation.id, conversation.tags, conversation.assignedUserId]);
+
   async function moveToStage(stageId: string) {
     if (!leadId || stageId === currentStageId) return;
     setCurrentStageId(stageId); // optimista
@@ -168,6 +212,46 @@ export function ContactPanel({
       body: JSON.stringify({ stageId, position: 0 }),
     }).catch(() => null);
     void refreshLive();
+  }
+
+  async function guardarEtiquetas(ids: string[]) {
+    setGuardandoEtiquetas(true);
+    const res = await fetch(`/api/conversations/${conversation.id}/tags`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tagIds: ids }),
+    }).catch(() => null);
+    setGuardandoEtiquetas(false);
+    if (!res?.ok) {
+      // La lista manda: si falló, vuelve a lo último confirmado.
+      setTagIds(conversation.tags.map((t) => t.id));
+      return;
+    }
+    onRefresh?.();
+  }
+
+  function alternarEtiqueta(id: string) {
+    const siguiente = tagIds.includes(id)
+      ? tagIds.filter((t) => t !== id)
+      : tagIds.length >= TOPE_ETIQUETAS_POR_CHAT
+        ? tagIds
+        : [...tagIds, id];
+    if (siguiente === tagIds) return;
+    setTagIds(siguiente);
+    void guardarEtiquetas(siguiente);
+  }
+
+  async function asignar(userId: string | null) {
+    setAsignado(userId);
+    setGuardandoAsignacion(true);
+    const res = await fetch(`/api/conversations/${conversation.id}/assignee`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ userId }),
+    }).catch(() => null);
+    setGuardandoAsignacion(false);
+    if (!res?.ok) setAsignado(conversation.assignedUserId);
+    else onRefresh?.();
   }
 
   /** Manda SOLO lo que cambió: el servidor hace merge (ver `server/bot/ficha`). */
@@ -232,6 +316,117 @@ export function ContactPanel({
                 {formatPhone(conversation.contact.phone)}
               </p>
             </div>
+          </div>
+
+          <div className="mt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="kicker flex items-center gap-1.5 text-text-3">
+                <Tag className="h-3.5 w-3.5" strokeWidth={1.8} /> Etiquetas
+              </p>
+              <button
+                type="button"
+                onClick={() => setEligiendoEtiquetas((v) => !v)}
+                aria-expanded={eligiendoEtiquetas}
+                className="text-[12px] font-semibold text-brand-text hover:underline"
+              >
+                {eligiendoEtiquetas ? "Cerrar" : "Editar"}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {conversation.tags.length === 0 && !eligiendoEtiquetas && (
+                <span className="text-[12px] text-text-3">Sin etiquetas</span>
+              )}
+              {conversation.tags.map((t) => (
+                <span
+                  key={t.id}
+                  className="inline-flex max-w-full items-center rounded-full px-2 py-0.5 text-[11.5px] font-semibold"
+                  style={{
+                    backgroundColor: t.color,
+                    color: textoLegibleSobre(t.color),
+                  }}
+                >
+                  <span className="truncate">{t.name}</span>
+                </span>
+              ))}
+              {guardandoEtiquetas && (
+                <span className="text-[11px] text-text-3">Guardando…</span>
+              )}
+            </div>
+
+            {eligiendoEtiquetas && (
+              <div className="rounded-md border bg-subtle p-2.5">
+                {etiquetasCatalogo.length === 0 ? (
+                  <p className="text-[12px] text-text-3">
+                    Aún no hay etiquetas.{" "}
+                    <Link
+                      href="/settings/tags"
+                      className="font-semibold text-brand-text underline underline-offset-2"
+                    >
+                      Créalas en Configuración
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {etiquetasCatalogo.map((t) => {
+                      const activa = tagIds.includes(t.id);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => alternarEtiqueta(t.id)}
+                          aria-pressed={activa}
+                          className={cn(
+                            "inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-semibold transition-colors",
+                            activa
+                              ? "border-transparent"
+                              : "border-border-strong text-text-2 hover:bg-accent"
+                          )}
+                          style={
+                            activa
+                              ? {
+                                  backgroundColor: t.color,
+                                  color: textoLegibleSobre(t.color),
+                                }
+                              : undefined
+                          }
+                        >
+                          {!activa && (
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: t.color }}
+                            />
+                          )}
+                          <span className="truncate">{t.name}</span>
+                          {activa && <Check className="h-3 w-3 shrink-0" strokeWidth={2.4} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-3 space-y-1.5">
+            <p className="kicker flex items-center gap-1.5 text-text-3">
+              <UserCheck className="h-3.5 w-3.5" strokeWidth={1.8} /> Asignada a
+            </p>
+            <select
+              value={asignado ?? ""}
+              onChange={(e) => void asignar(e.target.value || null)}
+              disabled={guardandoAsignacion}
+              aria-label="Asignar conversación a una persona del equipo"
+              className="w-full rounded-md border border-border-strong bg-background px-2 py-1.5 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Sin asignar</option>
+              {miembros.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                  {m.userId === currentUserId ? " (yo)" : ""}
+                </option>
+              ))}
+            </select>
           </div>
 
           {conversation.handoffAt && (

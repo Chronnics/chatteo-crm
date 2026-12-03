@@ -616,6 +616,8 @@ export async function ingestInboundMessage(input: {
     .set({
       lastInboundAt: waTimestamp,
       lastMessageAt: waTimestamp,
+      closedAt: null,
+      closedByUserId: null,
       unreadCount: sql`${schema.conversation.unreadCount} + 1`,
       updatedAt: new Date(),
     })

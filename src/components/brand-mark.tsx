@@ -1,11 +1,12 @@
 import type { Branding } from "@/lib/branding";
 import {
-  BRAND_CYAN,
-  BRAND_CYAN_ON_TILE,
+  BRAND_GREEN,
+  BRAND_GREEN_ON_TILE,
   BRAND_MARK_BODY,
+  BRAND_MARK_DOTS,
+  BRAND_MARK_DOTS_STROKE,
   BRAND_MARK_STROKE,
-  BRAND_MARK_TAIL,
-  isVoceroName,
+  isChatteoName,
 } from "@/lib/brand";
 import { faviconHref, faviconInitial } from "@/lib/favicon";
 import { cn } from "@/lib/utils";
@@ -17,16 +18,16 @@ import { cn } from "@/lib/utils";
 export type BrandingMark = Pick<Branding, "name" | "accent" | "favicon">;
 
 /**
- * El trazo de la marca: la "v" caligráfica con remate cian de vocerocrm.com.
- * El cuerpo hereda `currentColor`; píntalo con `text-brand` (o blanco sobre el
- * mosaico) y el remate sigue siendo cian.
+ * El trazo de la marca: una burbuja de chat con tres puntos. El cuerpo hereda
+ * `currentColor`; píntalo con `text-brand` (o blanco sobre el mosaico) y los
+ * puntos siguen siendo verdes.
  */
 export function BrandMark({
   className,
-  cyan = BRAND_CYAN,
+  dots = BRAND_GREEN,
 }: {
   className?: string;
-  cyan?: string;
+  dots?: string;
 }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
@@ -34,13 +35,14 @@ export function BrandMark({
         d={BRAND_MARK_BODY}
         stroke="currentColor"
         strokeWidth={BRAND_MARK_STROKE}
+        strokeLinejoin="round"
         strokeLinecap="round"
         fill="none"
       />
       <path
-        d={BRAND_MARK_TAIL}
-        stroke={cyan}
-        strokeWidth={BRAND_MARK_STROKE}
+        d={BRAND_MARK_DOTS}
+        stroke={dots}
+        strokeWidth={BRAND_MARK_DOTS_STROKE}
         strokeLinecap="round"
         fill="none"
       />
@@ -52,7 +54,7 @@ export function BrandMark({
  * Mosaico cuadrado con degradado del acento: es el favicon en grande. Con un
  * logo subido lleva el logo (el MISMO archivo y la MISMA URL versionada que
  * la pestaña, así lo que se sube en Ajustes → Marca se ve en los dos sitios);
- * sin él, la "v" de Vocero o la inicial del nombre white-label.
+ * sin él, la burbuja de Chatteo o la inicial del nombre white-label.
  */
 export function BrandTile({
   branding,
@@ -78,8 +80,8 @@ export function BrandTile({
           alt=""
           className="h-full w-full object-contain"
         />
-      ) : isVoceroName(branding.name) ? (
-        <BrandMark className="h-[64%] w-[64%]" cyan={BRAND_CYAN_ON_TILE} />
+      ) : isChatteoName(branding.name) ? (
+        <BrandMark className="h-[64%] w-[64%]" dots={BRAND_GREEN_ON_TILE} />
       ) : (
         <span className="font-bold leading-none">{faviconInitial(branding.name)}</span>
       )}
@@ -103,8 +105,8 @@ const TILE_SIZE = {
 } as const;
 
 /**
- * La marca completa, como en la cabecera de la landing: trazo + wordmark
- * "vocero" en minúsculas y bien apretado. Una instancia rebautizada ve en su
+ * La marca completa, como en la cabecera de la landing: burbuja + wordmark
+ * "chatteo" en minúsculas y bien apretado. Una instancia rebautizada ve en su
  * lugar el mosaico con la inicial y su nombre (white-label). Con logo subido
  * gana el logo, se llame como se llame: quien sube un archivo quiere verlo.
  */
@@ -117,7 +119,7 @@ export function BrandLogo({
   size?: keyof typeof WORDMARK_SIZE;
   className?: string;
 }) {
-  if (isVoceroName(branding.name) && !branding.favicon) {
+  if (isChatteoName(branding.name) && !branding.favicon) {
     return (
       <span className={cn("flex items-center gap-2 text-foreground", className)}>
         <BrandMark className={cn("shrink-0 text-brand", MARK_SIZE[size])} />
@@ -127,7 +129,7 @@ export function BrandLogo({
             WORDMARK_SIZE[size]
           )}
         >
-          vocero
+          chatteo
         </span>
       </span>
     );

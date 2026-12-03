@@ -54,6 +54,8 @@ export type EventHandlers = {
   onBookingUpdated?: (data: { bookingId: string }) => void;
   /** Se llama tras RECONECTAR (no en la conexión inicial): catch-up con refetch. */
   onReconnect?: () => void;
+  /** El servidor confirmó que el flujo SSE entrega eventos sin búfer de proxy. */
+  onConnected?: () => void;
 };
 
 /**
@@ -95,6 +97,7 @@ export function useEvents(handlers: EventHandlers): void {
       const es = new EventSource("/api/events");
       source = es;
 
+      listen(es, "connected", () => handlersRef.current.onConnected?.());
       listen(es, "message.new", (d) => handlersRef.current.onMessageNew?.(d as never));
       listen(es, "message.status", (d) =>
         handlersRef.current.onMessageStatus?.(d as never)

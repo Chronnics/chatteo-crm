@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronLeft, PanelRight } from "lucide-react";
+import { CheckCircle2, ChevronLeft, PanelRight, RotateCcw } from "lucide-react";
 import { cn, formatPhone } from "@/lib/utils";
+import {
+  esDeFila,
+  esMia,
+  estaCerrada,
+  VISTAS_BANDEJA,
+  type VistaBandeja,
+} from "@/lib/filtros-bandeja";
 import { ContactAvatar } from "@/components/avatar";
 import type { NotaDto } from "@/lib/notas";
 import type { EventoHiloDto } from "@/lib/eventos-hilo";
@@ -55,15 +62,20 @@ const isWideEnoughForPanel = () =>
 export function InboxClient({
   channels,
   canDelete = false,
+  currentUserId = null,
 }: {
   channels: readonly Channel[];
   /** 026 — Eliminar es irreversible: solo quien administra ve la opción. */
   canDelete?: boolean;
+  /** Quién mira: alimenta «Asignadas a mí» y el selector de asignación. */
+  currentUserId?: string | null;
 }) {
   const multiChannel = channels.length > 1;
   const [conversations, setConversations] = useState<ConversationDto[] | null>(
     null
   );
+  const [vista, setVista] = useState<VistaBandeja>("all");
+  const [cambiandoCierre, setCambiandoCierre] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageDto[]>([]);
   // 050 — Las notas internas de la conversación abierta.
@@ -114,7 +126,7 @@ export function InboxClient({
   const sendQueue = useRef<Promise<unknown>>(Promise.resolve());
 
   const refetchConversations = useCallback(async () => {
-    const res = await fetch("/api/conversations").catch(() => null);
+    const res = await fetch("/api/conversations", { cache: "no-store" }).catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { conversations: ConversationDto[] };
     setConversations(data.conversations);
@@ -132,25 +144,44 @@ export function InboxClient({
 
   const refetchMessages = useCallback(async (conversationId: string) => {
     const res = await fetch(
-      `/api/conversations/${conversationId}/messages`
+      `/api/conversations/${conversationId}/messages`,
+      { cache: "no-store" }
     ).catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { messages: MessageDto[] };
-    if (selectedIdRef.current === conversationId) setMessages(data.messages);
+    if (selectedIdRef.current !== conversationId) return;
+    setMessages((prev) =>
+      prev.length === data.messages.length &&
+      prev[prev.length - 1]?.id === data.messages[data.messages.length - 1]?.id &&
+      prev[prev.length - 1]?.status === data.messages[data.messages.length - 1]?.status &&
+      prev[prev.length - 1]?.editedAt === data.messages[data.messages.length - 1]?.editedAt
+        ? prev
+        : data.messages
+    );
   }, []);
 
   const refetchNotas = useCallback(async (conversationId: string) => {
-    const res = await fetch(`/api/conversations/${conversationId}/notes`).catch(() => null);
+    const res = await fetch(`/api/conversations/${conversationId}/notes`, {
+      cache: "no-store",
+    }).catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { notas: NotaDto[] };
     if (selectedIdRef.current === conversationId) setNotas(data.notas);
   }, []);
 
   const refetchEventos = useCallback(async (conversationId: string) => {
-    const res = await fetch(`/api/conversations/${conversationId}/eventos`).catch(() => null);
+    const res = await fetch(`/api/conversations/${conversationId}/eventos`, {
+      cache: "no-store",
+    }).catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { eventos: EventoHiloDto[] };
-    if (selectedIdRef.current === conversationId) setEventos(data.eventos);
+    if (selectedIdRef.current !== conversationId) return;
+    setEventos((prev) =>
+      prev.length === data.eventos.length &&
+      prev[prev.length - 1]?.id === data.eventos[data.eventos.length - 1]?.id
+        ? prev
+        : data.eventos
+    );
   }, []);
 
   useEffect(() => {
@@ -230,7 +261,36 @@ export function InboxClient({
     if (match) select(match.id);
   }, [contactParam, conversations, select]);
 
+  // Si un proxy/CDN (como Cloudflare) retiene en búfer el cuerpo de SSE,
+  // `onConnected` nunca llega aunque el socket esté abierto. En ese caso
+  // activamos sincronización ligera cada 2.5 s mientras la pestaña esté visible.
+  const sseVivoRef = useRef(false);
+
+  useEffect(() => {
+    const refrescar = () => {
+      if (document.visibilityState !== "visible") return;
+      void refetchJunta();
+      if (selectedIdRef.current) {
+        void refetchEventos(selectedIdRef.current);
+        void refetchMessages(selectedIdRef.current);
+      }
+    };
+    const intervalo = window.setInterval(() => {
+      if (!sseVivoRef.current) refrescar();
+    }, 2500);
+    window.addEventListener("focus", refrescar);
+    document.addEventListener("visibilitychange", refrescar);
+    return () => {
+      window.clearInterval(intervalo);
+      window.removeEventListener("focus", refrescar);
+      document.removeEventListener("visibilitychange", refrescar);
+    };
+  }, [refetchJunta, refetchEventos, refetchMessages]);
+
   useEvents({
+    onConnected: () => {
+      sseVivoRef.current = true;
+    },
     // 050 — Se relee la lista: `puedeBorrar` depende de quién mira.
     onNoteNew: ({ conversationId }) => {
       if (selectedIdRef.current === conversationId) void refetchNotas(conversationId);
@@ -306,6 +366,7 @@ export function InboxClient({
       );
     },
     onConversationUpdated: () => {
+      sseVivoRef.current = true;
       void refetchJunta();
       // 054 — Cambió la etapa o la IA: el hilo pinta el evento en vivo.
       if (selectedIdRef.current) void refetchEventos(selectedIdRef.current);
@@ -474,6 +535,35 @@ export function InboxClient({
     [refetchConversations]
   );
 
+  const toggleCerrarChat = useCallback(async () => {
+    const id = selectedIdRef.current;
+    const current = conversations?.find((c) => c.id === id);
+    if (!id || !current || cambiandoCierre) return;
+    setCambiandoCierre(true);
+    const res = await fetch(`/api/conversations/${id}/status`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ closed: !current.closedAt }),
+    }).catch(() => null);
+    setCambiandoCierre(false);
+    if (res?.ok) {
+      void refetchConversations();
+      void refetchEventos(id);
+      setDetailRev((v) => v + 1);
+    }
+  }, [conversations, cambiandoCierre, refetchConversations, refetchEventos]);
+
+  const conteosVista = useMemo(() => {
+    const lista = conversations ?? [];
+    return {
+      all: lista.length,
+      fila: lista.filter(esDeFila).length,
+      mias: lista.filter((c) => esMia(c, currentUserId)).length,
+      unread: lista.filter((c) => c.unreadCount > 0).length,
+      cerradas: lista.filter(estaCerrada).length,
+    } satisfies Record<VistaBandeja, number>;
+  }, [conversations, currentUserId]);
+
   /** 026 — Devuelve el mensaje de error, o null si la conversación ya no existe. */
   const deleteConversation = useCallback(
     async (alsoContact: boolean): Promise<string | null> => {
@@ -502,11 +592,64 @@ export function InboxClient({
     // 061 · D3 — En escritorio, la lista, el hilo y el panel son tarjetas
     // separadas sobre el marco.
     <div className="flex h-full lg:gap-[var(--hueco)]">
+      {/* Barra lateral de listas de la Bandeja (escritorio) */}
+      <aside
+        aria-label="Listas de la bandeja"
+        className="hidden w-[196px] shrink-0 flex-col bg-background p-2.5 lg:flex lg:tarjeta"
+      >
+        <p className="kicker px-2.5 pb-2 pt-1 text-[11px] text-text-3">
+          Listas
+        </p>
+        <div
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="Qué conversaciones ver"
+          className="space-y-1"
+        >
+          {VISTAS_BANDEJA.map((v) => {
+            const activo = vista === v.id;
+            const count = conteosVista[v.id];
+            return (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={activo}
+                onClick={() => setVista(v.id)}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  activo
+                    ? "bg-brand-tint font-semibold text-brand-text"
+                    : "font-medium text-text-2 hover:bg-subtle hover:text-foreground"
+                )}
+              >
+                <span className="text-[15px] leading-none" aria-hidden="true">
+                  {v.emoji}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{v.label}</span>
+                <span
+                  data-pestana-count={v.id}
+                  className={cn(
+                    "shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[11px]",
+                    activo
+                      ? "bg-brand/15 font-semibold text-brand-text"
+                      : "text-text-3"
+                  )}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </aside>
+
       {/* Móvil: una columna a la vez. La lista cede la pantalla completa al
           hilo en cuanto hay conversación elegida (patrón maestro-detalle). */}
       <section
         className={cn(
-          "w-full shrink-0 overflow-hidden md:w-[300px] md:border-r lg:w-[340px] lg:overflow-visible lg:border-r-0",
+          "w-full shrink-0 overflow-hidden md:w-[300px] md:border-r lg:w-[320px] lg:overflow-visible lg:border-r-0",
           selected && "max-md:hidden"
         )}
       >
@@ -518,6 +661,9 @@ export function InboxClient({
         <ConversationList
           conversations={conversations}
           channels={channels}
+          currentUserId={currentUserId}
+          filter={vista}
+          onFilterChange={setVista}
           selectedId={selectedId}
           onSelect={elegirConversacion}
           onTogglePin={(c) => void fijar.toggle(c)}
@@ -579,6 +725,32 @@ export function InboxClient({
                   </p>
                 </div>
               </div>
+              <button
+                type="button"
+                disabled={cambiandoCierre}
+                onClick={() => void toggleCerrarChat()}
+                aria-label={selected.closedAt ? "Reabrir chat" : "Cerrar chat"}
+                title={
+                  selected.closedAt
+                    ? "Reabrir esta conversación"
+                    : "Cerrar chat y quitar la asignación del asesor"
+                }
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                  selected.closedAt
+                    ? "border-brand bg-brand-tint text-brand-text hover:bg-brand/15"
+                    : "border-border-strong bg-background text-text-2 hover:border-brand hover:bg-brand-tint hover:text-brand-text"
+                )}
+              >
+                {selected.closedAt ? (
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} />
+                )}
+                <span className="hidden sm:inline">
+                  {selected.closedAt ? "Reabrir chat" : "Cerrar chat"}
+                </span>
+              </button>
               <PinHeaderButton
                 pinned={Boolean(selected.pinnedAt)}
                 onToggle={() => void fijar.toggle(selected)}
@@ -712,8 +884,14 @@ export function InboxClient({
             <ContactPanel
               key={selected.id}
               conversation={selected}
+              currentUserId={currentUserId}
               refreshKey={detailRev}
               onPatchConversation={patchConversation}
+              onRefresh={() => {
+                void refetchConversations();
+                if (selectedIdRef.current)
+                  void refetchEventos(selectedIdRef.current);
+              }}
               onDeleteConversation={canDelete ? deleteConversation : undefined}
               onClose={() => togglePanel(false)}
             />

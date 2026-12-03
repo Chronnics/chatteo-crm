@@ -252,6 +252,13 @@ export const lead = pgTable(
      */
     priority: text("priority", { enum: ["alta", "media", "baja"] }),
     priorityUpdatedAt: timestamp("priority_updated_at"),
+    /**
+     * Quién del equipo atiende este lead. NULL = sin asignar, que NO significa
+     * «de todos»: la Bandeja lo deja fuera de «Asignadas a mí» a propósito.
+     */
+    assignedUserId: text("assigned_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     lastActivityAt: timestamp("last_activity_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -259,6 +266,7 @@ export const lead = pgTable(
   (t) => [
     uniqueIndex("lead_contact_uq").on(t.contactId),
     index("lead_org_stage_idx").on(t.organizationId, t.stageId, t.position),
+    index("lead_org_assigned_idx").on(t.organizationId, t.assignedUserId),
   ]
 );
 
@@ -408,6 +416,12 @@ export const conversation = pgTable(
      * origen del mensaje no basta, porque un recordatorio sale como operador.
      */
     lastTeamOutAt: timestamp("last_team_out_at"),
+    /** Cuándo se cerró manualmente el chat desde la Bandeja; NULL = abierto. */
+    closedAt: timestamp("closed_at"),
+    /** Quién cerró el chat; NULL si está abierto o se borró el usuario. */
+    closedByUserId: text("closed_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -1446,6 +1460,97 @@ export const quickReply = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("quick_reply_org_atajo_uq").on(t.organizationId, t.atajo)]
+);
+
+/* ============================================================
+ * Etiquetas de la Bandeja
+ * ============================================================ */
+
+/**
+ * Una etiqueta del negocio: nombre visible y color. Se crean en Ajustes y se
+ * aplican a conversaciones; la lista las pinta y el filtro las usa.
+ *
+ * El único por organización va sobre `lower(name)`: «VIP» y «vip» son la misma
+ * etiqueta para quien las busca, aunque se conserve cómo la escribió su dueño.
+ */
+export const tag = pgTable(
+  "tag",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** #rrggbb opaco: la UI calcula la tinta legible. */
+    color: text("color").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("tag_org_name_uq").on(t.organizationId, sql`lower(${t.name})`),
+    index("tag_org_name_idx").on(t.organizationId, t.name),
+  ]
+);
+
+/** Puente conversación ↔ etiqueta. Una etiqueta se puede usar en muchos chats. */
+export const conversationTag = pgTable(
+  "conversation_tag",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    tagId: text("tag_id")
+      .notNull()
+      .references(() => tag.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("conversation_tag_uq").on(t.conversationId, t.tagId),
+    index("conversation_tag_org_tag_idx").on(t.organizationId, t.tagId),
+    index("conversation_tag_org_conv_idx").on(t.organizationId, t.conversationId),
+  ]
+);
+
+/**
+ * Bitácora interna del chat: asignaciones de asesores, cierres y reaperturas.
+ * Se intercala en el hilo junto a mensajes y notas, pero nunca sale a Meta ni
+ * al cerebro.
+ */
+export const conversationEvent = pgTable(
+  "conversation_event",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    type: text("type", {
+      enum: ["assigned", "unassigned", "closed", "reopened"],
+    }).notNull(),
+    actorUserId: text("actor_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    targetUserId: text("target_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    /** Respaldo legible por si luego se elimina la cuenta del usuario. */
+    actorName: text("actor_name"),
+    targetName: text("target_name"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("conv_event_org_conv_idx").on(
+      t.organizationId,
+      t.conversationId,
+      t.createdAt
+    ),
+  ]
 );
 
 /* ============================================================

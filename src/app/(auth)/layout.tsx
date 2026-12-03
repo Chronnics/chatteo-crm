@@ -1,4 +1,4 @@
-import { isVoceroName } from "@/lib/brand";
+import { isChatteoName } from "@/lib/brand";
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { getBranding } from "@/server/branding";
 import { enabledChannels } from "@/server/channels/enabled";
@@ -6,16 +6,16 @@ import { productName } from "@/lib/channels";
 import { BrandLogo } from "@/components/brand-mark";
 
 /**
- * Pantalla de entrada con la escenografía del hero de vocerocrm.com: papel
- * frío, rejilla difuminada y dos resplandores (azul y cian) detrás del
- * formulario. Con la marca Vocero se remata con el titular de la landing; una
- * instancia white-label ve su nombre y una descripción neutra.
+ * Pantalla de entrada con la escenografía de Chatteo: beige y verde, rejilla
+ * difuminada y dos resplandores (verde y turquesa) detrás del formulario. Con
+ * la marca Chatteo se remata con el titular; una instancia white-label ve su
+ * nombre y una descripción neutra.
  */
 export default async function AuthLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const branding = await getBranding().catch(() => DEFAULT_BRANDING);
-  const vocero = isVoceroName(branding.name);
+  const chatteo = isChatteoName(branding.name);
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-subtle p-4">
       <div className="brand-grid absolute inset-0" aria-hidden />
@@ -25,14 +25,14 @@ export default async function AuthLayout({
       <div className="relative w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-4 text-center">
           <BrandLogo branding={branding} size="lg" />
-          {vocero ? (
+          {chatteo ? (
             <h1 className="text-[24px] font-bold leading-tight tracking-[-0.03em]">
               El CRM{" "}
               <span
                 className="bg-clip-text font-serif text-[1.18em] font-normal italic tracking-[-0.01em] text-transparent"
                 style={{
                   backgroundImage:
-                    "linear-gradient(92deg, var(--accent) 12%, #00b4f0 88%)",
+                    "linear-gradient(92deg, var(--accent) 12%, #25d366 88%)",
                 }}
               >
                 que es tuyo.

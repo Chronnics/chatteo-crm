@@ -6,7 +6,7 @@ import { LOSS_REASON_LABEL, type LossReason, type StageChangeSource } from "./ty
 
 export type EventoHiloDto = {
   id: string;
-  tipo: "etapa" | "traspaso" | "vuelta";
+  tipo: "etapa" | "traspaso" | "vuelta" | "asignacion" | "cierre" | "reapertura";
   texto: string;
   createdAt: string;
 };
@@ -63,4 +63,40 @@ export function textoVuelta(motivo: string, horas: number | null): string {
   }
   if (motivo === "pausa_vencida") return "La IA volvió a atender (terminó la pausa)";
   return "La IA volvió a atender";
+}
+
+export type TipoEventoConversacion =
+  | "assigned"
+  | "unassigned"
+  | "closed"
+  | "reopened";
+
+/**
+ * Texto legible de los logs internos del chat: asignaciones de asesores,
+ * cierres y reaperturas.
+ */
+export function textoEventoConversacion(e: {
+  type: TipoEventoConversacion;
+  actorName: string | null;
+  targetName: string | null;
+}): string {
+  const actor = e.actorName?.trim() || null;
+  const target = e.targetName?.trim() || null;
+  if (e.type === "assigned") {
+    if (target && actor && actor !== target) {
+      return `Asignada a ${target} · por ${actor}`;
+    }
+    if (target) return `Asignada a ${target}`;
+    return actor ? `Conversación asignada · por ${actor}` : "Conversación asignada";
+  }
+  if (e.type === "unassigned") {
+    const base = target
+      ? `Se quitó la asignación de ${target}`
+      : "Conversación sin asignar";
+    return actor ? `${base} · por ${actor}` : base;
+  }
+  if (e.type === "closed") {
+    return actor ? `Chat cerrado · por ${actor}` : "Chat cerrado";
+  }
+  return actor ? `Chat reabierto · por ${actor}` : "Chat reabierto";
 }

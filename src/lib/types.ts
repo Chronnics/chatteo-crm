@@ -3,6 +3,7 @@
 import type { ReaccionDto } from "@/lib/reacciones";
 import type { Channel } from "@/lib/channels";
 import type { EsperaDto } from "@/lib/esperando";
+import type { EtiquetaDto } from "@/lib/etiquetas";
 
 export type ConversationDto = {
   id: string;
@@ -10,6 +11,20 @@ export type ConversationDto = {
   channel: Channel;
   contact: { id: string; name: string; phone: string | null };
   stageName: string | null;
+  /** Etapa del lead y si ya se cerró (won/lost), para las vistas de la Bandeja. */
+  stageKind: "open" | "won" | "lost" | null;
+  leadId: string | null;
+  /** Persona del equipo que atiende el lead; null = sin asignar. */
+  assignedUserId: string | null;
+  assignedUserName: string | null;
+  /** Cuándo escribió el cliente por PRIMERA vez en este hilo. */
+  firstInboundAt: string | null;
+  /** true si ese primer mensaje cayó hoy en la zona del negocio («Fila»). */
+  nuevoHoy: boolean;
+  /** Etiquetas aplicadas a la conversación, ordenadas por nombre. */
+  tags: EtiquetaDto[];
+  /** Cuándo se cerró manualmente el chat; null = abierto. */
+  closedAt: string | null;
   aiEnabled: boolean;
   handoffAt: string | null;
   /** 076 — Fin de la pausa manual con duración; null = indefinida (o sin pausa). */

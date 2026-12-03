@@ -1,38 +1,43 @@
 /**
- * La marca Vocero — la misma de vocerocrm.com.
+ * La marca Chatteo. Es una burbuja de chat con tres puntos: el gesto más
+ * reconocible de WhatsApp, sin copiar su logo.
  *
  * Vive aquí, sin React, porque la usan dos mundos: los componentes (el trazo
  * del panel lateral y del login) y el servidor (el favicon generado que se
  * sirve como texto). Tener el dibujo en un solo sitio es lo que garantiza que
- * la pestaña y la barra lateral enseñen la MISMA "v".
+ * la pestaña y la barra lateral enseñen la MISMA burbuja.
  *
- * El trazo es una "v" caligráfica fluida con remate cian. El cuerpo se pinta
- * con `currentColor` (así hereda el acento white-label); el remate es una
- * constante de marca y NO se recalcula con el acento: es lo que la hace
- * reconocible.
+ * El cuerpo se pinta con `currentColor` (así hereda el acento white-label);
+ * los puntos son una constante de marca y NO se recalculan con el acento: son
+ * lo que la hace reconocible.
  */
 
-/** Cuerpo de la "v": se pinta con el color del contexto. */
+/** Burbuja de chat: contorno cerrado con la cola abajo a la izquierda. */
 export const BRAND_MARK_BODY =
-  "M4 5c2 8 5 14.5 7.8 14.7 2.3.2 3.7-4.1 4.7-8.2";
-
-/** Remate corto, siempre cian. */
-export const BRAND_MARK_TAIL = "M16.5 11.5c.8-3 2-5.5 4-6.1";
-
-export const BRAND_MARK_STROKE = 3.4;
-
-/** Cian sobre fondos claros (texto azul al lado). */
-export const BRAND_CYAN = "#00c6f5";
-
-/** Cian sobre el mosaico azul: un punto más claro para que no se hunda. */
-export const BRAND_CYAN_ON_TILE = "#3fdcff";
+  "M12 3.4C7.2 3.4 3.3 6.7 3.3 10.8c0 2.3 1.2 4.4 3.2 5.8L5.6 20l4.3-2c.7.1 1.4.2 2.1.2 4.8 0 8.7-3.3 8.7-7.4S16.8 3.4 12 3.4Z";
 
 /**
- * ¿Esta instancia se llama Vocero? Solo entonces se dibuja el logo: una
- * agencia que rebautizó el CRM para su cliente no debe ver la "v" de otro
- * producto en su barra lateral ni en su pestaña. El nombre por defecto es
- * "Vocero", así que una instancia sin configurar la ve de inmediato.
+ * Los tres puntos del «escribiendo…». Cada `h0` es un punto: con
+ * `stroke-linecap: round` y este grosor se dibujan como círculos.
  */
-export function isVoceroName(name: string): boolean {
-  return name.trim().toLowerCase() === "vocero";
+export const BRAND_MARK_DOTS = "M8.4 10.8h0M12 10.8h0M15.6 10.8h0";
+
+export const BRAND_MARK_STROKE = 1.9;
+
+export const BRAND_MARK_DOTS_STROKE = 2.6;
+
+/** Verde WhatsApp sobre fondos claros. */
+export const BRAND_GREEN = "#128c7e";
+
+/** Verde burbuja sobre el mosaico verde: un tono claro para que no se hunda. */
+export const BRAND_GREEN_ON_TILE = "#d9fdd3";
+
+/**
+ * ¿Esta instancia es la marca Chatteo? Solo entonces se dibuja el logo: una
+ * agencia que rebautizó el CRM para su cliente no debe ver la burbuja de otro
+ * producto en su barra lateral ni en su pestaña. Con la marca por defecto
+ * ("Chatteo") se ve de inmediato.
+ */
+export function isChatteoName(name: string): boolean {
+  return name.trim().toLowerCase() === "chatteo";
 }

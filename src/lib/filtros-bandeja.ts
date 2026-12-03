@@ -23,3 +23,69 @@ export function etiquetaVence(ms: number): string {
   if (h === 0) return `Vence en ${m} min`;
   return m === 0 ? `Vence en ${h} h` : `Vence en ${h} h ${m} min`;
 }
+
+/* ============================================================
+ * Vistas de trabajo de la Bandeja
+ * ============================================================ */
+
+export type VistaBandeja =
+  | "all"
+  | "fila"
+  | "mias"
+  | "unread"
+  | "cerradas";
+
+/** Catálogo de listas de la Bandeja con su emoji de referencia. */
+export const VISTAS_BANDEJA: readonly {
+  id: VistaBandeja;
+  label: string;
+  emoji: string;
+}[] = [
+  { id: "all", label: "Todas", emoji: "💬" },
+  { id: "fila", label: "Fila", emoji: "📥" },
+  { id: "mias", label: "Asignadas a mí", emoji: "👤" },
+  { id: "unread", label: "No leídas", emoji: "📩" },
+  { id: "cerradas", label: "Cerradas", emoji: "✅" },
+];
+
+type ConVista = {
+  nuevoHoy: boolean;
+  assignedUserId: string | null;
+  stageKind: "open" | "won" | "lost" | null;
+  closedAt?: string | null;
+  firstInboundAt: string | null;
+};
+
+/** «Fila»: el cliente habló por primera vez hoy (zona del negocio). */
+export function esDeFila(c: Pick<ConVista, "nuevoHoy">): boolean {
+  return c.nuevoHoy;
+}
+
+/** «Asignadas a mí»: el lead tiene dueño y es quien está mirando. */
+export function esMia(
+  c: Pick<ConVista, "assignedUserId">,
+  userId: string | null
+): boolean {
+  return userId !== null && c.assignedUserId === userId;
+}
+
+/** «Cerradas»: chat cerrado manualmente o lead fuera del embudo abierto (ganado o perdido). */
+export function estaCerrada(
+  c: Pick<ConVista, "stageKind" | "closedAt">
+): boolean {
+  return Boolean(c.closedAt) || c.stageKind === "won" || c.stageKind === "lost";
+}
+
+/**
+ * La fila se atiende por orden de llegada: primero quien lleva más tiempo
+ * esperando su primera respuesta. Sin fecha, al final y estable.
+ */
+export function porLlegada<T extends Pick<ConVista, "firstInboundAt">>(
+  lista: readonly T[]
+): T[] {
+  return [...lista].sort((a, b) => {
+    const ta = a.firstInboundAt ? Date.parse(a.firstInboundAt) : Infinity;
+    const tb = b.firstInboundAt ? Date.parse(b.firstInboundAt) : Infinity;
+    return ta - tb;
+  });
+}

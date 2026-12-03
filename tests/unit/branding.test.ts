@@ -10,8 +10,8 @@ import {
   resolveNavAccentSet,
 } from "@/lib/branding";
 
-const DARK_BG = "#1a2320";
-const NAV_BG = "#0b1327";
+const DARK_BG = "#111b21";
+const NAV_BG = "#075e54";
 
 /** Contraste WCAG entre dos hex, para afirmar sobre legibilidad y no sobre
  *  valores concretos: lo que importa es que se LEA, no que dé cierto color. */
@@ -43,8 +43,8 @@ function variables(css: string, selector: string): Record<string, string> {
 
 describe("white-label: acento", () => {
   it("preset devuelve el set exacto del handoff", () => {
-    expect(resolveAccentSet("#3f5972")).toEqual(ACCENT_PRESETS["#3f5972"]!.set);
-    expect(resolveAccentSet("#5f5470").soft).toBe("#e6e1ec");
+    expect(resolveAccentSet("#4b5563")).toEqual(ACCENT_PRESETS["#4b5563"]!.set);
+    expect(resolveAccentSet("#075e54").soft).toBe("#bfd9d5");
   });
 
   it("color personalizado deriva hover/soft/tint/text", () => {
@@ -63,18 +63,18 @@ describe("white-label: acento", () => {
     expect(lum).toBeLessThan(0xd0);
   });
 
-  it("hex inválido cae al default (el azul Vocero)", () => {
-    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#0d5bff"]!.set);
+  it("hex inválido cae al default (el verde WhatsApp)", () => {
+    expect(resolveAccentSet("rojo")).toEqual(ACCENT_PRESETS["#008069"]!.set);
   });
 
-  it("el azul Vocero es el default y trae los valores exactos de la landing", () => {
-    expect(DEFAULT_BRANDING.accent).toBe("#0d5bff");
+  it("el verde WhatsApp es el default y trae sus valores exactos", () => {
+    expect(DEFAULT_BRANDING.accent).toBe("#008069");
     expect(resolveAccentSet(DEFAULT_BRANDING.accent)).toEqual({
-      accent: "#0d5bff",
-      hover: "#0a4de6",
-      soft: "#d3e2ff",
-      tint: "#ebf1ff",
-      text: "#0038d8",
+      accent: "#008069",
+      hover: "#006b58",
+      soft: "#bfe5dd",
+      tint: "#e6f4f1",
+      text: "#006b58",
       fg: "#ffffff",
     });
   });
@@ -95,13 +95,13 @@ describe("white-label: acento en tema oscuro", () => {
     }
   });
 
-  it("el azul Vocero conserva la tinta blanca en oscuro", () => {
+  it("el verde WhatsApp conserva la tinta blanca en oscuro", () => {
     expect(resolveAccentSet(DEFAULT_BRANDING.accent, "dark").fg).toBe("#ffffff");
   });
 
   it("los presets NO se aplican tal cual: están calculados para fondo blanco", () => {
-    const claro = resolveAccentSet("#3f5972", "light");
-    const oscuro = resolveAccentSet("#3f5972", "dark");
+    const claro = resolveAccentSet("#075e54", "light");
+    const oscuro = resolveAccentSet("#075e54", "dark");
     expect(oscuro.accent).not.toBe(claro.accent);
     // soft y tint se mezclan hacia el fondo oscuro, no hacia blanco
     expect(contrast(oscuro.tint, DARK_BG)).toBeLessThan(2);
@@ -109,7 +109,7 @@ describe("white-label: acento en tema oscuro", () => {
 
   it("hex inválido en oscuro también cae al acento por defecto", () => {
     expect(resolveAccentSet("rojo", "dark")).toEqual(
-      resolveAccentSet("#0d5bff", "dark")
+      resolveAccentSet("#008069", "dark")
     );
   });
 
@@ -146,16 +146,16 @@ describe("white-label: barra lateral bicolor (.nav-dark)", () => {
     expect(nav).not.toContain(resolveAccentSet("#3f5972", "light").accent);
   });
 
-  it("con el azul Vocero, la barra se ve como siempre", () => {
+  it("con el verde WhatsApp, la barra se ve como siempre", () => {
     // La receta de la barra es la de antes: el ítem activo del tema claro no
     // cambia aunque el tema oscuro de la página sí.
     expect(resolveNavAccentSet(DEFAULT_BRANDING.accent)).toEqual({
-      accent: "#256bff",
-      hover: "#4883ff",
-      soft: "#122c63",
-      tint: "#0e1e41",
-      text: "#6295ff",
-      fg: "#ffffff",
+      accent: "#85c2b7",
+      hover: "#99ccc3",
+      soft: "#2a7a70",
+      tint: "#166a60",
+      text: "#bfdfd9",
+      fg: "#0f1419",
     });
   });
 
@@ -209,14 +209,14 @@ describe("tema oscuro: las superficies se distinguen", () => {
 });
 
 describe("white-label: normalización", () => {
-  it("nombre vacío o nulo → default 'Vocero'; se recorta a 30", () => {
-    expect(normalizeBranding(null).name).toBe("Vocero");
-    expect(normalizeBranding({ name: "   " }).name).toBe("Vocero");
+  it("nombre vacío o nulo → default 'Chatteo'; se recorta a 30", () => {
+    expect(normalizeBranding(null).name).toBe("Chatteo");
+    expect(normalizeBranding({ name: "   " }).name).toBe("Chatteo");
     expect(normalizeBranding({ name: "x".repeat(50) }).name).toHaveLength(30);
   });
 
   it("acento inválido → default", () => {
-    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#0d5bff");
+    expect(normalizeBranding({ accent: "azul" }).accent).toBe("#008069");
     expect(normalizeBranding({ accent: "#3F6B66" }).accent).toBe("#3f6b66");
   });
 });

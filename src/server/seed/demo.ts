@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { getDb } from "@/lib/db";
 import { schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -115,6 +115,23 @@ const DEMO_CONTACTS: {
   },
 ];
 
+const DEMO_TAGS: { name: string; color: string }[] = [
+  { name: "Cotización", color: "#34b7f1" },
+  { name: "Mayoreo", color: "#8e24aa" },
+  { name: "Urgente", color: "#e53935" },
+  { name: "Cliente frecuente", color: "#25d366" },
+];
+
+/** Etiquetas de la demo, por teléfono. */
+const DEMO_TAGS_POR_TELEFONO: Record<string, string[]> = {
+  "5215612340001": ["Cotización"],
+  "5215612340002": ["Mayoreo"],
+  "5215612340003": ["Cliente frecuente"],
+  "5215612340004": ["Urgente"],
+  "5215612340005": ["Cotización"],
+  "5215612340008": ["Cliente frecuente"],
+};
+
 const DEMO_KB: { kind: "qa" | "block"; question?: string; answer?: string; content?: string }[] = [
   {
     kind: "block",
@@ -180,6 +197,41 @@ export async function seedDemo(
   const fallbackStage = stages[0]?.id;
   if (!fallbackStage) throw new Error("La organización no tiene etapas");
 
+  // --- Etiquetas de la demo (idempotente) ---
+  await db.insert(schema.tag).values(
+    DEMO_TAGS.map((t) => ({
+      id: newId("tag"),
+      organizationId,
+      name: t.name,
+      color: t.color,
+    }))
+  ).onConflictDoNothing();
+  const tagsDemo = await db
+    .select()
+    .from(schema.tag)
+    .where(eq(schema.tag.organizationId, organizationId));
+  const tagPorNombre = new Map(tagsDemo.map((t) => [t.name, t.id]));
+
+  // Quien inicia sesión en la demo es el propietario: sus chats aparecen en
+  // «Asignadas a mí» sin tener que asignarlos a mano.
+  const propietario = await db
+    .select({
+      userId: schema.member.userId,
+      name: schema.user.name,
+    })
+    .from(schema.member)
+    .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
+    .where(
+      and(
+        eq(schema.member.organizationId, organizationId),
+        eq(schema.member.role, "owner")
+      )
+    )
+    .limit(1);
+  const assignedUserId = propietario[0]?.userId ?? null;
+  const assignedUserName = propietario[0]?.name ?? null;
+  const convPorTelefono = new Map<string, string>();
+
   // --- Contactos + conversaciones + mensajes + leads ---
   const now = Date.now();
   let position = 0;
@@ -203,6 +255,7 @@ export async function seedDemo(
     );
 
     const conversationId = newId("conversation");
+    convPorTelefono.set(demo.phone, conversationId);
     await db.insert(schema.conversation).values({
       id: conversationId,
       organizationId,
@@ -236,8 +289,47 @@ export async function seedDemo(
       contactId,
       stageId: stageByName.get(demo.stage) ?? fallbackStage,
       position: position++,
+      assignedUserId,
       lastActivityAt: new Date(now - lastMessage * HOURS),
     });
+
+    if (assignedUserId) {
+      const firstMessage = demo.thread.reduce(
+        (max, t) => Math.max(max, t.hoursAgo),
+        0
+      );
+      await db.insert(schema.conversationEvent).values({
+        id: newId("conversationEvent"),
+        organizationId,
+        conversationId,
+        type: "assigned",
+        actorUserId: assignedUserId,
+        targetUserId: assignedUserId,
+        actorName: assignedUserName,
+        targetName: assignedUserName,
+        createdAt: new Date(now - firstMessage * HOURS + 60_000),
+      });
+    }
+  }
+
+  // --- Etiquetas aplicadas a los chats de la demo ---
+  const asignaciones: (typeof schema.conversationTag.$inferInsert)[] = [];
+  for (const [phone, nombres] of Object.entries(DEMO_TAGS_POR_TELEFONO)) {
+    const conversationId = convPorTelefono.get(phone);
+    if (!conversationId) continue;
+    for (const nombre of nombres) {
+      const tagId = tagPorNombre.get(nombre);
+      if (!tagId) continue;
+      asignaciones.push({
+        id: newId("conversationTag"),
+        organizationId,
+        conversationId,
+        tagId,
+      });
+    }
+  }
+  if (asignaciones.length > 0) {
+    await db.insert(schema.conversationTag).values(asignaciones).onConflictDoNothing();
   }
 
   // --- Knowledge base (con el hueco intencional) ---

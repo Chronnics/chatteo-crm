@@ -1,7 +1,13 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
-import { textoEventoEtapa, textoTraspaso, textoVuelta, type EventoHiloDto } from "@/lib/eventos-hilo";
+import {
+  textoEventoConversacion,
+  textoEventoEtapa,
+  textoTraspaso,
+  textoVuelta,
+  type EventoHiloDto,
+} from "@/lib/eventos-hilo";
 import { vueltasDeConversacion } from "@/server/inbox/reactivacion";
 
 /**
@@ -97,6 +103,44 @@ export async function eventosDeConversacion(
       tipo: "traspaso",
       texto: textoTraspaso(conv.handoffReason),
       createdAt: conv.handoffAt.toISOString(),
+    });
+  }
+
+  // Logs internos del chat: asignaciones de asesores, cierres y reaperturas.
+  const logsChat = await db
+    .select({
+      id: schema.conversationEvent.id,
+      type: schema.conversationEvent.type,
+      actorName: schema.conversationEvent.actorName,
+      targetName: schema.conversationEvent.targetName,
+      createdAt: schema.conversationEvent.createdAt,
+    })
+    .from(schema.conversationEvent)
+    .where(
+      scoped(
+        schema.conversationEvent.organizationId,
+        organizationId,
+        eq(schema.conversationEvent.conversationId, conversationId)
+      )
+    )
+    .orderBy(asc(schema.conversationEvent.createdAt));
+
+  for (const log of logsChat) {
+    const tipo: EventoHiloDto["tipo"] =
+      log.type === "closed"
+        ? "cierre"
+        : log.type === "reopened"
+          ? "reapertura"
+          : "asignacion";
+    eventos.push({
+      id: log.id,
+      tipo,
+      texto: textoEventoConversacion({
+        type: log.type,
+        actorName: log.actorName,
+        targetName: log.targetName,
+      }),
+      createdAt: log.createdAt.toISOString(),
     });
   }
 

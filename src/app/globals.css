@@ -3,10 +3,11 @@
 @tailwind utilities;
 
 /*
-  Sistema de diseño de Vocero: la misma marca que vocerocrm.com dentro del CRM.
-  Papel frío (#f6f8fc), tinta azul marino, acento azul eléctrico con remate
-  cian, tipografía Archivo para la interfaz, Instrument Serif itálica para los
-  acentos editoriales e IBM Plex Mono para etiquetas y horas.
+  Sistema de diseño de Chatteo: la paleta de WhatsApp dentro del CRM.
+  Blanco y gris de app, verde profundo en la barra, acento verde WhatsApp,
+  burbujas beige/verde y tipografía Urbanist para la interfaz, Instrument
+  Serif itálica para los acentos editoriales e IBM Plex Mono para etiquetas y
+  horas.
 
   El tema activo se selecciona con `data-theme` en <html> (ver src/lib/theme.ts):
   el servidor lo escribe desde la cookie, así que no hay parpadeo.
@@ -26,47 +27,48 @@
     --escala: 1;
     --hueco: 12px;
 
-    /* Neutros: papel frío de la landing */
+    /* Neutros: blanco, gris de app y beige del chat de WhatsApp */
     --bg: #ffffff;
-    --bg-subtle: #eef4f0;
-    --bg-panel: #e7efea;
-    --bg-hover: #dfe9e3;
+    --bg-subtle: #f0f2f5;
+    --bg-panel: #e9edef;
+    --bg-hover: #dde3e6;
     /* Lo que flota sobre la página: diálogos, cajones, menús. En claro es el
        mismo blanco de siempre; en oscuro se aclara para despegarse. */
     --bg-raised: #ffffff;
-    --text: #141a17;
-    --text-2: #47524d;
-    --text-3: #5f6a65;
-    --text-4: #8a958f;
-    --border: #e1e9e4;
-    --border-strong: #cfdad3;
+    --text: #111b21;
+    --text-2: #3b4a54;
+    --text-3: #54656f;
+    --text-4: #667781;
+    --border: #e9edef;
+    --border-strong: #d1d7db;
     /* Chips dentro de una fila y la fila bajo el cursor. En claro coinciden
        con --bg y --bg-subtle; en oscuro NO: ahí --bg-subtle es más oscuro que
        --bg y un chip con fondo --bg desaparece dentro de la fila. */
     --chip-bg: #ffffff;
-    --row-hover: #eef4f0;
+    --row-hover: #f0f2f5;
     /* 215 — Lo no hábil del calendario de Citas (ver .cal-off). */
-    --cal-off: #eef4f0;
+    --cal-off: #f0f2f5;
 
-    /* Chat: el cliente entra en verde WhatsApp, el CRM contesta en el acento */
-    --chat-bg: #eef4f0;
+    /* Chat: burbuja entrante blanca, saliente verde y fondo beige, como en
+       WhatsApp. */
+    --chat-bg: #e5ddd5;
     /* Los dibujos del fondo del chat, a la WhatsApp (ver .thread-bg). El
        tono va dentro del SVG: negro muy tenue en claro, blanco en oscuro.
        Ruta absoluta: dentro de una variable, una relativa se resolvería
        contra la página. */
     --chat-dibujos: url("/fondo-chat/claro.svg");
-    --bubble-in: #151b18;
-    --bubble-in-border: #151b18;
-    --bubble-out: #ffffff;
-    --bubble-out-border: #d8e2dc;
-    --bubble-out-text: var(--text);
+    --bubble-in: #ffffff;
+    --bubble-in-border: #c5d1d6;
+    --bubble-out: #d9fdd3;
+    --bubble-out-border: #b0d9a6;
+    --bubble-out-text: #111b21;
 
-    /* Acento (default: azul Vocero; el white-label lo sobreescribe) */
-    --accent: #0d5bff;
-    --accent-hover: #0a4de6;
-    --accent-soft: #d3e2ff;
-    --accent-tint: #ebf1ff;
-    --accent-text: #0038d8;
+    /* Acento (default: verde WhatsApp; el white-label lo sobreescribe) */
+    --accent: #008069;
+    --accent-hover: #006b58;
+    --accent-soft: #bfe5dd;
+    --accent-tint: #e6f4f1;
+    --accent-text: #006b58;
     --accent-fg: #ffffff;
     /* El acento como TINTA (una hora, un enlace) y como anillo de foco. En
        claro son el acento mismo; en oscuro, sus variantes aclaradas: el
@@ -78,50 +80,50 @@
     /* 039: fondo del fragmento citado dentro de una burbuja (cualquier color). */
     --quote-bg: rgba(0, 0, 0, 0.05);
     --quote-bg-hover: rgba(0, 0, 0, 0.09);
-    --bg-active: #e6f0ea;
+    --bg-active: #e0f2ec;
 
     /* Estado: color puro + tríada (tint = fondo, soft = borde, text = tinta) */
-    --success: #1fb35b;
-    --success-tint: #e9f7ee;
-    --success-soft: #c9ebd6;
-    --success-text: #157a41;
+    --success: #1da851;
+    --success-tint: #e9f9ef;
+    --success-soft: #a9e5bd;
+    --success-text: #0e7a3a;
 
     --warning: #f2a71b;
     --warning-tint: #fef6e6;
-    --warning-soft: #f8e3b5;
+    --warning-soft: #f3d794;
     --warning-text: #935f0b;
 
-    --danger: #d94a4a;
+    --danger: #d43f3f;
     --danger-tint: #fdf0f0;
     --danger-soft: #f5cccc;
     --danger-text: #b73535;
     --danger-fg: #ffffff;
 
-    --info: #0d5bff;
-    --info-tint: #ebf1ff;
-    --info-soft: #d3e2ff;
-    --info-text: #0038d8;
+    --info: #027eb5;
+    --info-tint: #e7f3fa;
+    --info-soft: #a9d4ea;
+    --info-text: #02648f;
 
     /* Superficies auxiliares */
-    --overlay: rgba(4, 16, 46, 0.55);
+    --overlay: rgba(11, 20, 26, 0.55);
     --knob: #ffffff;
 
-    /* Radios y sombras (las de la landing, con tinte azul marino) */
+    /* Radios y sombras (con tinte verde WhatsApp) */
     --radius-sm: 10px;
     --radius: 14px;
     --radius-lg: 20px;
-    --shadow-sm: 0 1px 2px rgba(20, 40, 30, 0.05);
-    --shadow-md: 0 14px 40px -16px rgba(20, 40, 30, 0.16);
-    --shadow-pop: 0 30px 80px -20px rgba(8, 27, 82, 0.22),
-      0 8px 24px -12px rgba(8, 27, 82, 0.12);
+    --shadow-sm: 0 1px 2px rgba(7, 94, 84, 0.05);
+    --shadow-md: 0 14px 40px -16px rgba(7, 94, 84, 0.16);
+    --shadow-pop: 0 30px 80px -20px rgba(7, 94, 84, 0.22),
+      0 8px 24px -12px rgba(7, 94, 84, 0.12);
 
     /* Densidad de filas de conversación */
     --row-py: 11px;
 
-    /* 061 — Diseño de tarjetas (Menta). El marco es el fondo que se ve entre
-       las tarjetas; la tarjeta, cada zona (riel, lista, hilo, panel). */
-    --marco-1: #f1eee5;
-    --marco-2: #cde1d5;
+    /* 061 — Diseño de tarjetas (WhatsApp claro). El marco es el fondo que se
+       ve entre las tarjetas; la tarjeta, cada zona (riel, lista, hilo, panel). */
+    --marco-1: #f0f2f5;
+    --marco-2: #d8e3df;
     --radio-tarjeta: 24px;
     /* 062 — Contorno de la tarjeta (Alto contraste), pintado por dentro y
        encima del contenido (ver .tarjeta::after). */
@@ -130,67 +132,66 @@
       0 10px 30px -14px rgba(20, 40, 30, 0.16);
     /* El riel de iconos y el botón de enviar: ni el acento ni el gris, la
        tinta del tema (como en la referencia). */
-    --riel-activo: #151b18;
+    --riel-activo: #008069;
     --riel-activo-texto: #ffffff;
-    --enviar: #151b18;
+    --enviar: #008069;
     --enviar-texto: #ffffff;
     /* Lo que va DENTRO de una burbuja (ver .burbuja-in / .burbuja-out): su
        texto, lo secundario (hora, cita), los enlaces y una superficie para lo
        que se apoya encima (un documento, el audio). */
-    --bubble-in-text: #f3f6f4;
-    --bubble-in-muted: #a7b2ac;
-    --bubble-in-link: #8fcbff;
-    --bubble-in-raised: #252c28;
-    --bubble-in-line: #3a443f;
-    --bubble-out-muted: #5f6a65;
+    --bubble-in-text: #111b21;
+    --bubble-in-muted: #667781;
+    --bubble-in-link: #027eb5;
+    --bubble-in-raised: #f0f2f5;
+    --bubble-in-line: #e9edef;
+    --bubble-out-muted: #5f6e78;
   }
 
   /*
-    Tema oscuro v2 (R8). Tres niveles que se leen de un vistazo, como en claro:
-    la barra lateral (azul marino fijo, ver `.nav-dark`) es lo más oscuro; la
-    página va un escalón ARRIBA de ella (≥ 1.25:1, si no el bicolor
-    desaparece) y lo que flota (diálogos, cajones) otro más. Antes todo vivía
-    entre #070e20 y #131f3d: barra y página a 1.04:1 y las sombras no se
-    veían. Los pisos de contraste los vigila tests/unit/contraste-temas.test.ts.
+    Tema oscuro (WhatsApp). Tres niveles que se leen de un vistazo, como en
+    claro: la barra lateral (verde profundo fijo, ver `.nav-dark`) es lo más
+    oscuro; la página va un escalón ARRIBA de ella (≥ 1.25:1, si no el bicolor
+    desaparece) y lo que flota (diálogos, cajones) otro más. Los pisos de
+    contraste los vigila tests/unit/contraste-temas.test.ts.
   */
   :root[data-theme="dark"] {
     color-scheme: dark;
 
     /* Escalera de superficies, de la más honda a la más alta. --bg-subtle es
        el hueco (hilo del chat, columnas del pipeline, fuera de horario), como
-       el papel gris del tema claro. */
-    --bg-subtle: #121916;
-    --bg: #1a2320;
-    --row-hover: #202a26;
-    --bg-raised: #212b27;
-    --chip-bg: #26312c;
-    --bg-panel: #2c3833;
-    --bg-hover: #33413a;
+       el beige del tema claro. */
+    --bg-subtle: #080e13;
+    --bg: #111b21;
+    --row-hover: #182229;
+    --bg-raised: #1a252c;
+    --chip-bg: #202c33;
+    --bg-panel: #23343b;
+    --bg-hover: #2a3942;
     /* 215 — Lo no hábil del calendario: el mismo hueco que en claro. */
-    --cal-off: #121916;
-    --text: #eaf1ed;
-    --text-2: #b8c5be;
+    --cal-off: #080e13;
+    --text: #e9edef;
+    --text-2: #c5d1d6;
     /* ≥ 4.5:1 incluso sobre el hover más claro: la `.kicker` mide 10.5px. */
-    --text-3: #a5b2ab;
+    --text-3: #a8b8bf;
     /* Solo iconos y deshabilitado (≥ 3:1), nunca texto de lectura. */
-    --text-4: #76847d;
+    --text-4: #8696a0;
     /* Bordes ≥ 1.6:1 contra la página (214) y ≥ 1.4:1 contra lo que flota. */
-    --border: #3d4e46;
-    --border-strong: #506259;
+    --border: #2f4048;
+    --border-strong: #43565f;
 
     /* Chat */
-    --chat-bg: #121916;
+    --chat-bg: #0b141a;
     --chat-dibujos: url("/fondo-chat/oscuro.svg");
-    --bubble-in: #e6eee9;
-    --bubble-in-border: #e6eee9;
+    --bubble-in: #202c33;
+    --bubble-in-border: #202c33;
 
-    /* Acento: respaldo con el azul Vocero calculado para este fondo; el
+    /* Acento: respaldo con el verde WhatsApp calculado para este fondo; el
        white-label lo recalcula (ver resolveAccentSet en lib/branding). */
-    --accent: #0d5bff;
-    --accent-hover: #3475ff;
-    --accent-soft: #143c82;
-    --accent-tint: #16335e;
-    --accent-text: #6f9eff;
+    --accent: #008069;
+    --accent-hover: #299481;
+    --accent-soft: #0a4741;
+    --accent-tint: #0c3735;
+    --accent-text: #57ab9c;
     --accent-fg: #ffffff;
     --accent-ink: var(--accent-text);
     --ring: var(--accent-text);
@@ -198,12 +199,12 @@
     --quote-bg: rgba(255, 255, 255, 0.07);
     --quote-bg-hover: rgba(255, 255, 255, 0.12);
 
-    /* Estado sobre fondo oscuro: el tono puro oscurecido (no mezclado con el
-       azul marino, que lo vuelve gris), un escalón arriba de --bg. */
-    --success: #4fd07f;
-    --success-tint: #183e26;
-    --success-soft: #28683f;
-    --success-text: #7fe0a3;
+    /* Estado sobre fondo oscuro: el tono puro oscurecido, un escalón arriba
+       de --bg. */
+    --success: #25d366;
+    --success-tint: #0f2e1c;
+    --success-soft: #1c5c37;
+    --success-text: #7ee2a8;
 
     --warning: #f5b74a;
     --warning-tint: #453315;
@@ -216,13 +217,13 @@
     --danger-text: #f59a9a;
     --danger-fg: #1b0d10;
 
-    --info: #6a9dff;
-    --info-tint: #243557;
-    --info-soft: #3a568c;
-    --info-text: #9dbbff;
+    --info: #53bdeb;
+    --info-tint: #10313d;
+    --info-soft: #1d4f61;
+    --info-text: #8fdcf7;
 
-    --overlay: rgba(2, 8, 24, 0.72);
-    --knob: #dfe6fa;
+    --overlay: rgba(0, 0, 0, 0.72);
+    --knob: #d9fdd3;
 
     /* Sombras: sobre oscuro necesitan más negro para leerse */
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
@@ -230,33 +231,33 @@
     --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.75),
       0 8px 24px -12px rgba(0, 0, 0, 0.5);
 
-    /* 061 — Noche: la pareja oscura de Menta. Se invierten las burbujas: el
-       cliente en claro, la respuesta en una tarjeta un escalón arriba. */
-    --bubble-out: #26312c;
-    --bubble-out-border: #3b4a43;
-    --bubble-out-text: #eaf1ed;
-    --bubble-out-muted: #a3b0a9;
-    --bubble-in-text: #111613;
-    --bubble-in-muted: #4f5b55;
-    --bubble-in-link: #0b4bd1;
-    --bubble-in-raised: #d6e0da;
-    --bubble-in-line: #b9c6be;
-    --bg-active: #25332c;
-    --marco-1: #090d0b;
-    --marco-2: #0d1210;
+    /* 061 — WhatsApp oscuro: la pareja oscura del tema claro. La burbuja
+       entrante es gris, la saliente verde profundo, como en la app. */
+    --bubble-out: #005c4b;
+    --bubble-out-border: #0b6b58;
+    --bubble-out-text: #eef5f2;
+    --bubble-out-muted: #c8e6df;
+    --bubble-in-text: #e9edef;
+    --bubble-in-muted: #9fb0b6;
+    --bubble-in-link: #53bdeb;
+    --bubble-in-raised: #2a3942;
+    --bubble-in-line: #3b4a54;
+    --bg-active: #0e2b23;
+    --marco-1: #020609;
+    --marco-2: #03080a;
     --sombra-tarjeta: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px -14px rgba(0, 0, 0, 0.55);
-    --riel-activo: #e6eee9;
-    --riel-activo-texto: #111613;
-    --enviar: #e6eee9;
-    --enviar-texto: #111613;
+    --riel-activo: #25d366;
+    --riel-activo-texto: #0b141a;
+    --enviar: #25d366;
+    --enviar-texto: #0b141a;
   }
 
   /*
-    Sidebar: azul marino fijo, sin importar el tema claro/oscuro del resto de
-    la app (como el lateral de la landing). Redeclara sus neutros directamente
-    sobre el `<aside>` (ver AppNav) y la barra superior del teléfono, para que
-    las clases que ya usan (bg-subtle, border, text-2, text-3,
-    hover:bg-accent…) hereden estos valores en vez de los de `:root`.
+    Sidebar: verde profundo fijo, sin importar el tema claro/oscuro del resto
+    de la app. Redeclara sus neutros directamente sobre el `<aside>` (ver
+    AppNav) y la barra superior del teléfono, para que las clases que ya usan
+    (bg-subtle, border, text-2, text-3, hover:bg-accent…) hereden estos
+    valores en vez de los de `:root`.
 
     Son SUS valores, no una copia de los del tema oscuro: la página oscura
     vive un escalón arriba (≥ 1.25:1) para que el bicolor no desaparezca, y la
@@ -266,19 +267,19 @@
   */
   .nav-dark {
     color-scheme: dark;
-    --bg: #0b1327;
-    --bg-subtle: #070e20;
-    --bg-panel: #131f3d;
-    --bg-raised: #131f3d;
-    --bg-hover: #182750;
-    --text: #e8eefc;
-    --text-2: #a9b8dc;
-    --text-3: #7688b0;
-    --text-4: #55648a;
-    --border: #263866;
-    --border-strong: #34498a;
-    --chip-bg: #142040;
-    --row-hover: #111b36;
+    --bg: #075e54;
+    --bg-subtle: #054c44;
+    --bg-panel: #0b6b60;
+    --bg-raised: #0b6b60;
+    --bg-hover: #0b6f64;
+    --text: #e9f7f4;
+    --text-2: #c5e7e0;
+    --text-3: #8cc9c0;
+    --text-4: #6aa8a0;
+    --border: #0f7a6e;
+    --border-strong: #159184;
+    --chip-bg: #0a6358;
+    --row-hover: #08685d;
     --accent-ink: var(--accent-text);
     --ring: var(--accent);
     --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.75),
@@ -357,7 +358,7 @@
     height: 460px;
     left: -140px;
     bottom: -180px;
-    background: radial-gradient(circle, rgba(0, 198, 245, 0.14), transparent 65%);
+    background: radial-gradient(circle, rgba(37, 211, 102, 0.14), transparent 65%);
     animation: brand-drift 18s ease-in-out infinite alternate-reverse;
   }
   @keyframes brand-drift {

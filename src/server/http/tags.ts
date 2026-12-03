@@ -1,0 +1,34 @@
+import { apiError, parseBody } from "@/lib/api";
+import { canConfigure } from "@/lib/auth/roles";
+import { conSesion } from "@/server/http/compartido";
+import {
+  crearEtiqueta,
+  EtiquetaError,
+  etiquetaSchema,
+  listarEtiquetas,
+} from "@/server/etiquetas";
+
+/** Etiquetas del negocio: las usa todo el equipo; las crea quien configura. */
+export const GET = conSesion(async (session) => {
+  return Response.json({
+    tags: await listarEtiquetas(session.organizationId),
+    puedeEditar: canConfigure(session.role),
+  });
+});
+
+export const POST = conSesion(async (session, req: Request) => {
+  if (!canConfigure(session.role)) {
+    return apiError(403, "forbidden", "Solo quien administra crea etiquetas");
+  }
+  const body = await parseBody(req, etiquetaSchema);
+  if (!body.ok) return body.response;
+  try {
+    const tag = await crearEtiqueta(session.organizationId, body.data);
+    return Response.json({ tag }, { status: 201 });
+  } catch (err) {
+    if (err instanceof EtiquetaError) {
+      return apiError(err.status, err.code, err.message);
+    }
+    throw err;
+  }
+});

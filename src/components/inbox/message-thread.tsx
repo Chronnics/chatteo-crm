@@ -7,6 +7,7 @@ import {
   ArrowRightLeft,
   Bot,
   CheckCheck,
+  CheckCircle2,
   Clock3,
   Copy,
   FileText,
@@ -15,9 +16,11 @@ import {
   MapPin,
   Paperclip,
   Reply,
+  RotateCcw,
   Smartphone,
   Sparkles,
   Trash2,
+  UserCheck,
   UserRound,
   UserRoundCheck,
 } from "lucide-react";
@@ -352,13 +355,32 @@ function GestosBurbuja({
  */
 function EventoHilo({ evento }: { evento: EventoHiloDto }) {
   const Icono =
-    evento.tipo === "etapa" ? ArrowRightLeft : evento.tipo === "vuelta" ? Bot : UserRoundCheck;
+    evento.tipo === "etapa"
+      ? ArrowRightLeft
+      : evento.tipo === "vuelta"
+        ? Bot
+        : evento.tipo === "asignacion"
+          ? UserCheck
+          : evento.tipo === "cierre"
+            ? CheckCircle2
+            : evento.tipo === "reapertura"
+              ? RotateCcw
+              : UserRoundCheck;
   return (
-    <div data-evento-id={evento.id} className="my-2 flex justify-center px-2">
-      <span className="inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-border bg-background/80 px-3 py-1 text-center text-[11.5px] text-text-2 shadow-sm">
-        <Icono className="h-3.5 w-3.5 shrink-0 text-text-3" strokeWidth={1.8} aria-hidden />
+    <div data-evento-id={evento.id} data-evento-tipo={evento.tipo} className="my-2 flex justify-center px-2">
+      <span
+        className={cn(
+          "inline-flex max-w-full items-center gap-1.5 rounded-2xl border px-3 py-1 text-center text-[11.5px] shadow-sm",
+          evento.tipo === "cierre"
+            ? "border-brand/30 bg-brand-tint text-brand-text"
+            : evento.tipo === "asignacion"
+              ? "border-info-soft bg-info-tint/80 text-info-text"
+              : "border-border bg-background/80 text-text-2"
+        )}
+      >
+        <Icono className="h-3.5 w-3.5 shrink-0 opacity-80" strokeWidth={1.8} aria-hidden />
         <span className="min-w-0 break-words">{evento.texto}</span>
-        <span className="shrink-0 font-mono text-[10px] text-text-3">{bubbleTime(evento.createdAt)}</span>
+        <span className="shrink-0 font-mono text-[10px] opacity-70">{bubbleTime(evento.createdAt)}</span>
       </span>
     </div>
   );

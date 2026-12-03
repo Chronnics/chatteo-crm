@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textoEventoEtapa, textoTraspaso } from "@/lib/eventos-hilo";
+import { textoEventoConversacion, textoEventoEtapa, textoTraspaso } from "@/lib/eventos-hilo";
 import { intercalarNotas } from "@/lib/notas";
 
 /** 054 — El texto de cada evento del hilo y dónde cae entre los mensajes. */
@@ -56,5 +56,48 @@ describe("054 — intercalado con mensajes y notas", () => {
     ]);
     expect(r.antes.map((l) => l.map((x) => x.id))).toEqual([["e0"], ["n1"]]);
     expect(r.alFinal.map((x) => x.id)).toEqual(["e2"]);
+  });
+});
+
+describe("logs internos del chat (asignaciones y cierres)", () => {
+  it("formatea asignación propia y de terceros", () => {
+    expect(
+      textoEventoConversacion({
+        type: "assigned",
+        actorName: "Ana",
+        targetName: "Carlos",
+      })
+    ).toBe("Asignada a Carlos · por Ana");
+    expect(
+      textoEventoConversacion({
+        type: "assigned",
+        actorName: "Ana",
+        targetName: "Ana",
+      })
+    ).toBe("Asignada a Ana");
+  });
+
+  it("formatea desasignación, cierre y reapertura", () => {
+    expect(
+      textoEventoConversacion({
+        type: "unassigned",
+        actorName: "Ana",
+        targetName: "Carlos",
+      })
+    ).toBe("Se quitó la asignación de Carlos · por Ana");
+    expect(
+      textoEventoConversacion({
+        type: "closed",
+        actorName: "Ana",
+        targetName: null,
+      })
+    ).toBe("Chat cerrado · por Ana");
+    expect(
+      textoEventoConversacion({
+        type: "reopened",
+        actorName: "Ana",
+        targetName: null,
+      })
+    ).toBe("Chat reabierto · por Ana");
   });
 });

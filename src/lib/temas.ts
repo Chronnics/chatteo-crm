@@ -3,10 +3,10 @@
  * tamaño y la densidad. Puro: lo usan el layout raíz (para pintar sin
  * parpadeo), la pantalla de Apariencia y las pruebas de contraste.
  *
- * Un tema es un mapa de tokens que pisa a los de `globals.css`. Menta (claro)
- * y Noche (oscuro) SON los de `globals.css` (061), así que no traen tokens: el
- * resto se inyecta como bloques `:root:root[data-tema="…"]` (ver `cssDeTemas`).
- * El acento no lo toca ningún tema: es de la marca (white-label).
+ * Un tema es un mapa de tokens que pisa a los de `globals.css`. WhatsApp claro
+ * (menta) y WhatsApp oscuro (noche) SON los de `globals.css`, así que no traen
+ * tokens: el resto se inyecta como bloques `:root:root[data-tema="…"]` (ver
+ * `cssDeTemas`). El acento no lo toca ningún tema: es de la marca (white-label).
  */
 import { z } from "zod";
 
@@ -36,21 +36,21 @@ export type Tema = {
 
 export const TEMAS: Record<TemaId, Tema> = {
   menta: {
-    nombre: "Menta",
-    descripcion: "Tarjetas blancas sobre menta suave. El de siempre.",
+    nombre: "WhatsApp",
+    descripcion: "Verde, beige y burbujas como WhatsApp.",
     modo: "light",
     pareja: "noche",
     tokens: {},
   },
   noche: {
-    nombre: "Noche",
-    descripcion: "La pareja oscura de Menta.",
+    nombre: "WhatsApp oscuro",
+    descripcion: "La pareja oscura de WhatsApp.",
     modo: "dark",
     pareja: "menta",
     tokens: {},
   },
   vocero: {
-    nombre: "Vocero",
+    nombre: "Clásico",
     descripcion: "El azul papel frío de la 2.x.",
     modo: "light",
     pareja: "vocero-oscuro",
@@ -92,7 +92,7 @@ export const TEMAS: Record<TemaId, Tema> = {
     },
   },
   "vocero-oscuro": {
-    nombre: "Vocero oscuro",
+    nombre: "Clásico oscuro",
     descripcion: "El azul marino de la 2.x.",
     modo: "dark",
     pareja: "vocero",
@@ -354,7 +354,7 @@ export const APARIENCIA_COOKIE = "vocero-apariencia";
 
 /**
  * Lo que vale: la cookie de la persona si es válida; si no, el del negocio;
- * si no, el de Vocero. Nunca lanza: una cookie manipulada cae al siguiente.
+ * si no, el de Chatteo. Nunca lanza: una cookie manipulada cae al siguiente.
  */
 export function resolverApariencia(
   cookie: string | null | undefined,
@@ -522,8 +522,8 @@ export function atributosHtml(a: Apariencia): Record<string, string> {
 
 /**
  * Los tokens base que usa la miniatura de un tema en Ajustes → Apariencia.
- * Copia de los de `globals.css` (Menta y Noche): una prueba vigila que no se
- * separen (tests/unit/temas.test.ts).
+ * Copia de los de `globals.css` (WhatsApp claro y oscuro): una prueba vigila
+ * que no se separen (tests/unit/temas.test.ts).
  */
 export const TOKENS_MINIATURA = [
   "--marco-1",
@@ -541,32 +541,32 @@ export const TOKENS_MINIATURA = [
 ] as const;
 export const BASE_MINIATURA: Record<Modo, Record<(typeof TOKENS_MINIATURA)[number], string>> = {
   light: {
-    "--marco-1": "#f1eee5",
-    "--marco-2": "#cde1d5",
+    "--marco-1": "#f0f2f5",
+    "--marco-2": "#d8e3df",
     "--bg": "#ffffff",
-    "--chat-bg": "#eef4f0",
-    "--text": "#141a17",
-    "--text-3": "#5f6a65",
-    "--border": "#e1e9e4",
-    "--bubble-in": "#151b18",
-    "--bubble-out": "#ffffff",
-    "--bubble-out-border": "#d8e2dc",
-    "--riel-activo": "#151b18",
-    "--enviar": "#151b18",
+    "--chat-bg": "#e5ddd5",
+    "--text": "#111b21",
+    "--text-3": "#54656f",
+    "--border": "#e9edef",
+    "--bubble-in": "#ffffff",
+    "--bubble-out": "#d9fdd3",
+    "--bubble-out-border": "#b0d9a6",
+    "--riel-activo": "#008069",
+    "--enviar": "#008069",
   },
   dark: {
-    "--marco-1": "#090d0b",
-    "--marco-2": "#0d1210",
-    "--bg": "#1a2320",
-    "--chat-bg": "#121916",
-    "--text": "#eaf1ed",
-    "--text-3": "#a5b2ab",
-    "--border": "#3d4e46",
-    "--bubble-in": "#e6eee9",
-    "--bubble-out": "#26312c",
-    "--bubble-out-border": "#3b4a43",
-    "--riel-activo": "#e6eee9",
-    "--enviar": "#e6eee9",
+    "--marco-1": "#020609",
+    "--marco-2": "#03080a",
+    "--bg": "#111b21",
+    "--chat-bg": "#0b141a",
+    "--text": "#e9edef",
+    "--text-3": "#a8b8bf",
+    "--border": "#2f4048",
+    "--bubble-in": "#202c33",
+    "--bubble-out": "#005c4b",
+    "--bubble-out-border": "#0b6b58",
+    "--riel-activo": "#25d366",
+    "--enviar": "#25d366",
   },
 };
 

@@ -39,6 +39,11 @@ const prefixes = {
   webhookEvent: "whe",
   // 049 — respuestas rápidas
   quickReply: "qr",
+  // etiquetas de la Bandeja
+  tag: "tag",
+  conversationTag: "ctag",
+  // bitácora interna del chat (asignaciones y cierres)
+  conversationEvent: "cev",
   // 050 — notas internas del hilo
   conversationNote: "nota",
   // 069 — API pública v1, MCP y su OAuth

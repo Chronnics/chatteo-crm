@@ -1,11 +1,12 @@
 import { ImageResponse } from "next/og";
 import { DEFAULT_BRANDING, resolveAccentSet, type Branding } from "@/lib/branding";
 import {
-  BRAND_CYAN_ON_TILE,
+  BRAND_GREEN_ON_TILE,
   BRAND_MARK_BODY,
+  BRAND_MARK_DOTS,
+  BRAND_MARK_DOTS_STROKE,
   BRAND_MARK_STROKE,
-  BRAND_MARK_TAIL,
-  isVoceroName,
+  isChatteoName,
 } from "@/lib/brand";
 import { FAVICON_ASSET, faviconInitial } from "@/lib/favicon";
 import type { AppIconPurpose, AppIconSize } from "@/lib/pwa";
@@ -22,7 +23,7 @@ import { readMediaFile } from "@/server/whatsapp/media";
  *
  * Con logo subido (PNG, JPEG o SVG) va el logo sobre el color de marca. Un ICO
  * o un WEBP no los sabe dibujar `ImageResponse`: con esos, como sin logo, va
- * lo mismo que la pestaña (la V de Vocero o la inicial sobre el acento).
+ * lo mismo que la pestaña (la burbuja de Chatteo o la inicial sobre el acento).
  */
 
 /** Los formatos que `ImageResponse` dibuja dentro de un `<img>`. */
@@ -69,8 +70,8 @@ function dibujo(
   const aSangre = purpose === "maskable" || size === 180;
   // Zona segura del maskable: lo importante dentro del 60 % central.
   const contenido = Math.round(size * (purpose === "maskable" ? 0.6 : 0.72));
-  const vocero = !logo && isVoceroName(branding.name);
-  const fondo = vocero
+  const chatteo = !logo && isChatteoName(branding.name);
+  const fondo = chatteo
     ? `linear-gradient(135deg, ${accent}, ${hover})`
     : logo
       ? "#ffffff"
@@ -92,9 +93,9 @@ function dibujo(
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- ImageResponse dibuja <img>, no next/image
         <img src={logo} width={contenido} height={contenido} style={{ objectFit: "contain" }} alt="" />
-      ) : vocero ? (
+      ) : chatteo ? (
         // eslint-disable-next-line @next/next/no-img-element -- ImageResponse dibuja <img>, no next/image
-        <img src={marcaVocero()} width={contenido} height={contenido} alt="" />
+        <img src={marcaChatteo()} width={contenido} height={contenido} alt="" />
       ) : (
         <span
           style={{
@@ -122,13 +123,13 @@ function grosor(color: string, size: number): string {
   return pasos.map(([x, y]) => `${x}px ${y}px 0 ${color}`).join(", ");
 }
 
-/** La V de Vocero sola, sin mosaico: el mosaico lo pone el contenedor. */
-function marcaVocero(): string {
+/** La burbuja de Chatteo sola, sin mosaico: el mosaico lo pone el contenedor. */
+function marcaChatteo(): string {
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="240" height="240">`,
-    `<g fill="none" stroke-linecap="round">`,
+    `<g fill="none" stroke-linecap="round" stroke-linejoin="round">`,
     `<path d="${BRAND_MARK_BODY}" stroke="#ffffff" stroke-width="${BRAND_MARK_STROKE}"/>`,
-    `<path d="${BRAND_MARK_TAIL}" stroke="${BRAND_CYAN_ON_TILE}" stroke-width="${BRAND_MARK_STROKE}"/>`,
+    `<path d="${BRAND_MARK_DOTS}" stroke="${BRAND_GREEN_ON_TILE}" stroke-width="${BRAND_MARK_DOTS_STROKE}"/>`,
     `</g></svg>`,
   ].join("");
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;

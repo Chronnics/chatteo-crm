@@ -139,6 +139,8 @@ export function settingsSections({
     // 062 — Tema, letra, tamaño y densidad (cada quien la suya).
     { href: "/settings/appearance", label: "Apariencia" },
     { href: "/settings/templates", label: "Plantillas" },
+    // Etiquetas de la Bandeja: se crean aquí y se aplican en cada chat.
+    { href: "/settings/tags", label: "Etiquetas" },
     // 049 — lo que el equipo inserta con «/atajo» en la Bandeja.
     { href: "/settings/quick-replies", label: "Respuestas rápidas" },
     { href: "/settings/team", label: "Equipo" },
