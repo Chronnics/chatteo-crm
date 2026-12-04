@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Check, Clock3, Hourglass, Inbox, Megaphone, SlidersHorizontal, Search, Sparkles, UserCheck, UserRound, X } from "lucide-react";
 import type { ConversationDto } from "@/lib/types";
@@ -42,6 +43,13 @@ const STAGE_DOT: Record<string, string> = {
   Perdido: "var(--danger)",
 };
 const STAGE_DOT_FALLBACK = "var(--text-3)";
+
+/** Miembro del equipo tal como lo devuelve `/api/settings/team`. */
+type MiembroEquipo = {
+  userId: string;
+  name: string | null;
+  email?: string | null;
+};
 
 /**
  * Foco por teclado de chips y selector: el anillo de `ui/button`, acento
@@ -134,21 +142,84 @@ export function ConversationList({
   const [soloAnuncios, setSoloAnuncios] = useState(false);
   const [menuFiltros, setMenuFiltros] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const panelFiltrosRef = useRef<HTMLDivElement>(null);
+  const botonFiltrosRef = useRef<HTMLButtonElement>(null);
+  const [posFiltros, setPosFiltros] = useState<{
+    top: number;
+    right: number;
+    maxHeight: number;
+  } | null>(null);
+  // El filtro por asesor necesita el equipo del negocio. Si la carga falla,
+  // la bandeja igual trae el nombre de quien tiene asignado cada lead.
+  const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
+  const [asesores, setAsesores] = useState<string[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/settings/team")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (vivo && d) setEquipo(d.members ?? []);
+      })
+      .catch(() => null);
+    return () => {
+      vivo = false;
+    };
+  }, []);
   // El menú se cierra al hacer clic fuera o con Escape.
   useEffect(() => {
     if (!menuFiltros) return;
     const fuera = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuFiltros(false);
+      const objetivo = e.target as Node;
+      if (
+        menuRef.current?.contains(objetivo) ||
+        panelFiltrosRef.current?.contains(objetivo)
+      ) {
+        return;
+      }
+      setMenuFiltros(false);
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenuFiltros(false);
     };
+    // El panel es `fixed`: si la lista hace scroll, se cerraría descolgado.
+    const scroll = (e: Event) => {
+      if (
+        e.target instanceof Node &&
+        panelFiltrosRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setMenuFiltros(false);
+    };
     document.addEventListener("mousedown", fuera);
     document.addEventListener("keydown", escape);
+    document.addEventListener("scroll", scroll, true);
     return () => {
       document.removeEventListener("mousedown", fuera);
       document.removeEventListener("keydown", escape);
+      document.removeEventListener("scroll", scroll, true);
     };
+  }, [menuFiltros]);
+  // Se ancla al botón y se limita al alto visible: antes quedaba recortado
+  // por la tarjeta y se salía de la pantalla en ventanas bajas.
+  useEffect(() => {
+    if (!menuFiltros) {
+      setPosFiltros(null);
+      return;
+    }
+    const colocar = () => {
+      const r = botonFiltrosRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const margen = 8;
+      setPosFiltros({
+        top: r.bottom + margen,
+        right: Math.max(margen, window.innerWidth - r.right),
+        maxHeight: Math.max(200, window.innerHeight - r.bottom - margen * 2),
+      });
+    };
+    colocar();
+    window.addEventListener("resize", colocar);
+    return () => window.removeEventListener("resize", colocar);
   }, [menuFiltros]);
   const [stage, setStage] = useState<string>("all");
   const [etiqueta, setEtiqueta] = useState<string | null>(null);
@@ -165,6 +236,7 @@ export function ConversationList({
       setEtiqueta(null);
       setSoloPorVencer(false);
       setSoloAnuncios(false);
+      setAsesores([]);
       setInbox("all");
       if (inputRef.current) inputRef.current.value = "";
       setQuery("");
@@ -231,13 +303,31 @@ export function ConversationList({
         phone: c.contact.phone,
       }) &&
       (stage === "all" || c.stageName === stage) &&
-      (etiqueta === null || c.tags.some((t) => t.id === etiqueta))
+      (etiqueta === null || c.tags.some((t) => t.id === etiqueta)) &&
+      (asesores.length === 0 ||
+        (c.assignedUserId !== null && asesores.includes(c.assignedUserId)))
   );
   // Etiquetas presentes en la bandeja, en orden alfabético, para el menú.
   const etiquetasDisponibles = (() => {
     const mapa = new Map<string, { id: string; name: string; color: string }>();
     for (const c of conversations) for (const t of c.tags) mapa.set(t.id, t);
     return [...mapa.values()].sort((a, b) => a.name.localeCompare(b.name));
+  })();
+  // Asesores: el equipo del negocio y, por si la carga falló, quien ya
+  // aparece asignado en la bandeja.
+  const asesoresDisponibles = (() => {
+    const mapa = new Map<string, string>();
+    for (const m of equipo) {
+      mapa.set(m.userId, m.name?.trim() || m.email || "Sin nombre");
+    }
+    for (const c of conversations) {
+      if (c.assignedUserId && !mapa.has(c.assignedUserId)) {
+        mapa.set(c.assignedUserId, c.assignedUserName ?? "Sin nombre");
+      }
+    }
+    return [...mapa.entries()]
+      .map(([id, nombre]) => ({ id, nombre }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre));
   })();
   // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
   // dentro de ella, no sobre la suma de los dos canales.
@@ -289,11 +379,13 @@ export function ConversationList({
   const nFiltros =
     (stage !== "all" ? 1 : 0) +
     (etiqueta !== null ? 1 : 0) +
+    asesores.length +
     (soloPorVencer ? 1 : 0) +
     (soloAnuncios ? 1 : 0);
   function limpiarFiltros() {
     setStage("all");
     setEtiqueta(null);
+    setAsesores([]);
     setSoloPorVencer(false);
     setSoloAnuncios(false);
   }
@@ -387,6 +479,7 @@ export function ConversationList({
 
             <div ref={menuRef} className="relative shrink-0">
               <button
+                ref={botonFiltrosRef}
                 type="button"
                 onClick={() => setMenuFiltros((v) => !v)}
                 aria-expanded={menuFiltros}
@@ -408,12 +501,19 @@ export function ConversationList({
                   </span>
                 )}
               </button>
-              {menuFiltros && (
-                <div
-                  role="dialog"
-                  aria-label="Filtros de la bandeja"
-                  className="absolute right-0 top-full z-30 mt-2 w-[min(320px,calc(100vw-2rem))] space-y-3.5 rounded-2xl border border-border-strong bg-popover p-3.5 text-popover-foreground shadow-pop"
-                >
+              {menuFiltros &&
+                createPortal(
+                  <div
+                    ref={panelFiltrosRef}
+                    role="dialog"
+                    aria-label="Filtros de la bandeja"
+                    style={{
+                      top: posFiltros?.top ?? -9999,
+                      right: posFiltros?.right ?? 8,
+                      maxHeight: posFiltros?.maxHeight ?? "70vh",
+                    }}
+                    className="fixed z-50 w-[min(320px,calc(100vw-2rem))] space-y-3.5 overflow-y-auto overscroll-contain rounded-2xl border border-border-strong bg-popover p-3.5 text-popover-foreground shadow-pop"
+                  >
                   <div className="flex items-center justify-between border-b border-border pb-2.5">
                     <div className="flex items-center gap-2">
                       <SlidersHorizontal className="h-4 w-4 text-brand" strokeWidth={2} />
@@ -537,6 +637,64 @@ export function ConversationList({
                     </div>
                   )}
 
+                  {asesoresDisponibles.length > 0 && (
+                    <div className="space-y-1.5 border-t border-border pt-2.5">
+                      <span className="kicker text-[11px] text-text-3">
+                        Asesor
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setAsesores([])}
+                          aria-pressed={asesores.length === 0}
+                          className={cn(
+                            "rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-all",
+                            asesores.length === 0
+                              ? "border-brand bg-brand-tint text-brand-text font-semibold shadow-xs"
+                              : "border-border bg-background text-text-2 hover:bg-subtle"
+                          )}
+                        >
+                          Todos
+                        </button>
+                        {asesoresDisponibles.map((a) => {
+                          const seleccionado = asesores.includes(a.id);
+                          return (
+                            <button
+                              key={a.id}
+                              type="button"
+                              onClick={() =>
+                                setAsesores((prev) =>
+                                  seleccionado
+                                    ? prev.filter((id) => id !== a.id)
+                                    : [...prev, a.id]
+                                )
+                              }
+                              aria-pressed={seleccionado}
+                              title={a.nombre}
+                              className={cn(
+                                "inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-all",
+                                seleccionado
+                                  ? "border-brand bg-brand-tint text-brand-text font-semibold ring-1 ring-brand/30"
+                                  : "border-border bg-background text-text-2 hover:bg-subtle"
+                              )}
+                            >
+                              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-info-tint text-[9px] font-bold text-info-text">
+                                {a.nombre.trim().charAt(0).toUpperCase() || "?"}
+                              </span>
+                              <span className="truncate">{a.nombre}</span>
+                              {seleccionado && (
+                                <Check
+                                  className="h-3 w-3 shrink-0"
+                                  strokeWidth={2.4}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {(venciendo.length > 0 || soloPorVencer || deAnuncios.length > 0 || soloAnuncios) && (
                     <div className="space-y-1.5 border-t border-border pt-2.5">
                       <span className="kicker text-[11px] text-text-3">Opciones</span>
@@ -583,11 +741,17 @@ export function ConversationList({
                     </div>
                   )}
 
-                  {stages.length === 0 && venciendo.length === 0 && deAnuncios.length === 0 && (
-                    <p className="text-center text-[12px] text-text-3">No hay filtros adicionales disponibles.</p>
-                  )}
-                </div>
-              )}
+                  {stages.length === 0 &&
+                    asesoresDisponibles.length === 0 &&
+                    venciendo.length === 0 &&
+                    deAnuncios.length === 0 && (
+                      <p className="text-center text-[12px] text-text-3">
+                        No hay filtros adicionales disponibles.
+                      </p>
+                    )}
+                  </div>,
+                  document.body
+                )}
             </div>
           </div>
         </div>
@@ -650,6 +814,17 @@ export function ConversationList({
                 onQuitar={() => setEtiqueta(null)}
               />
             )}
+            {asesores.map((id) => (
+              <FiltroPuesto
+                key={id}
+                texto={`Asesor: ${
+                  asesoresDisponibles.find((a) => a.id === id)?.nombre ?? "…"
+                }`}
+                onQuitar={() =>
+                  setAsesores((prev) => prev.filter((x) => x !== id))
+                }
+              />
+            ))}
             {soloPorVencer && (
               <FiltroPuesto texto="Por vencer" onQuitar={() => setSoloPorVencer(false)} />
             )}
