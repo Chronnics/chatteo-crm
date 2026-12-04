@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { puede } from "@/lib/auth/roles";
 import { newId } from "@/lib/db/ids";
 import { construirEventoOlvido } from "@/server/brains/contract";
 import { avisarOlvido, type ResultadoOlvido } from "@/server/brains/deliver";
@@ -52,11 +52,12 @@ const FECHA_DE_CITA = new Intl.DateTimeFormat("es-MX", { dateStyle: "long" });
  * 026 — Elimina la conversación y le pide al cerebro que la olvide.
  *
  * `?contacto=1` se lleva además a la persona: contacto, lead y citas pasadas.
- * Es irreversible en los dos casos, y por eso exige rol de configuración
- * (propietario o administrador) y no solo operar la bandeja.
+ * Es irreversible en los dos casos, y por eso exige el permiso
+ * `eliminar_conversaciones`: dueño, administrador o Agente al que se lo
+ * encendieron. Operar la bandeja no basta.
  */
 export const DELETE = withAuth(async (session, req: Request, ctx: Params) => {
-  if (!canConfigure(session.role)) {
+  if (!puede(session, "eliminar_conversaciones")) {
     return apiError(
       403,
       "forbidden",

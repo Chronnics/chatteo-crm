@@ -1,6 +1,6 @@
 import { conSesion } from "@/server/http/compartido";
 import { apiError, parseBody } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { puede } from "@/lib/auth/roles";
 import {
   borrarRespuesta,
   editarRespuesta,
@@ -13,8 +13,8 @@ type Params = { params: Promise<{ id: string }> };
 
 /** 049 — Editar una respuesta rápida: solo quien configura. */
 export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
-  if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra edita respuestas rápidas");
+  if (!puede(session, "gestionar_respuestas_rapidas")) {
+    return apiError(403, "forbidden", "No tienes permiso para editar respuestas rápidas. Pídelo al propietario en Ajustes → Equipo.");
   }
   const { id } = await ctx.params;
   const body = await parseBody(req, respuestaSchema);
@@ -29,8 +29,8 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
 
 /** Borrar: solo quien configura. */
 export const DELETE = conSesion(async (session, _req: Request, ctx: Params) => {
-  if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra borra respuestas rápidas");
+  if (!puede(session, "gestionar_respuestas_rapidas")) {
+    return apiError(403, "forbidden", "No tienes permiso para borrar respuestas rápidas. Pídelo al propietario en Ajustes → Equipo.");
   }
   const { id } = await ctx.params;
   try {

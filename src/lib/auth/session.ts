@@ -1,4 +1,8 @@
 import { headers } from "next/headers";
+import {
+  normalizarPermisosAgente,
+  type PermisosAgente,
+} from "@/lib/auth/roles";
 import { leerSesion } from "@/lib/auth/leer-sesion";
 import { resolveMembership } from "@/server/auth/on-signup";
 
@@ -6,6 +10,11 @@ export type SessionContext = {
   userId: string;
   organizationId: string;
   role: string;
+  /**
+   * Permisos extra del rol Agente (`member`) configurados por el propietario.
+   * Dueño y administrador los ignoran: `puede()` ya les da todo.
+   */
+  permissions: PermisosAgente;
 };
 
 export class UnauthorizedError extends Error {
@@ -32,6 +41,7 @@ export async function requireSession(): Promise<SessionContext> {
     userId: session.user.id,
     organizationId: membership.organizationId,
     role: membership.role,
+    permissions: normalizarPermisosAgente(membership.agentPermissions),
   };
 }
 

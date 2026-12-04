@@ -1,5 +1,5 @@
 import { apiError, withAuth } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { puede } from "@/lib/auth/roles";
 import { borrarNota, NotaError } from "@/server/notas";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,11 @@ type Params = { params: Promise<{ id: string; noteId: string }> };
 export const DELETE = withAuth(async (session, _req: Request, ctx: Params) => {
   const { id, noteId } = await ctx.params;
   try {
-    await borrarNota({ ...session, configura: canConfigure(session.role) }, id, noteId);
+    await borrarNota(
+      { ...session, configura: puede(session, "gestionar_notas") },
+      id,
+      noteId
+    );
     return new Response(null, { status: 204 });
   } catch (err) {
     if (err instanceof NotaError) return apiError(err.status, err.code, err.message);

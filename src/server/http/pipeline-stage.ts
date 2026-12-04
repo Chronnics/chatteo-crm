@@ -2,6 +2,7 @@ import { conSesion } from "@/server/http/compartido";
 import { count, eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
+import { puede } from "@/lib/auth/roles";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { relocateLeadsFromStage } from "@/server/leads/stage-history";
@@ -15,6 +16,9 @@ const patchSchema = z.object({
 });
 
 export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
+  if (!puede(session, "gestionar_embudo")) {
+    return apiError(403, "forbidden", "Solo quien administra el embudo edita etapas");
+  }
   const { id } = await ctx.params;
   const body = await parseBody(req, patchSchema);
   if (!body.ok) return body.response;
@@ -41,6 +45,9 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
 });
 
 export const DELETE = conSesion(async (session, req: Request, ctx: Params) => {
+  if (!puede(session, "gestionar_embudo")) {
+    return apiError(403, "forbidden", "Solo quien administra el embudo borra etapas");
+  }
   const { id } = await ctx.params;
   const url = new URL(req.url);
   const moveTo = url.searchParams.get("moveTo");

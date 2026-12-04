@@ -1,7 +1,8 @@
 import { conSesion } from "@/server/http/compartido";
 import { asc, sql } from "drizzle-orm";
 import { z } from "zod";
-import { parseBody } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
+import { puede } from "@/lib/auth/roles";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
@@ -22,6 +23,9 @@ const createSchema = z.object({
 });
 
 export const POST = conSesion(async (session, req: Request) => {
+  if (!puede(session, "gestionar_embudo")) {
+    return apiError(403, "forbidden", "Solo quien administra el embudo crea etapas");
+  }
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 

@@ -1,5 +1,5 @@
 import { InboxClient } from "@/components/inbox/inbox-client";
-import { canConfigure } from "@/lib/auth/roles";
+import { puede } from "@/lib/auth/roles";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { CHANNEL_ORDER } from "@/lib/channels";
 import { enabledChannels } from "@/server/channels/enabled";
@@ -24,7 +24,7 @@ export default async function InboxPage() {
   return (
     <InboxClient
       channels={channels}
-      canDelete={canConfigure(session?.role)}
+      canDelete={session ? puede(session, "eliminar_conversaciones") : false}
       currentUserId={session?.userId ?? null}
     />
   );

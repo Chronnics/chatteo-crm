@@ -10,6 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { PermisosAgente } from "@/lib/auth/roles";
 
 /**
  * Tiempo: todas las columnas son `timestamp without time zone` y el marco es
@@ -82,6 +83,11 @@ export const organization = pgTable("organization", {
   logo: text("logo"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   metadata: text("metadata"),
+  /**
+   * Permisos operativos extra del rol Agente (`member`). Las claves viven en
+   * `src/lib/auth/roles.ts`; `null`/`{}` = solo operar la Bandeja, como antes.
+   */
+  agentPermissions: jsonb("agent_permissions").$type<PermisosAgente>(),
 });
 
 export const member = pgTable("member", {

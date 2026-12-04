@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { apiError } from "@/lib/api";
+import { normalizarPermisosAgente } from "@/lib/auth/roles";
 import type { SessionContext } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
@@ -136,6 +137,9 @@ export async function autenticarLlave(
     userId: llave.createdByUserId,
     organizationId: llave.organizationId,
     role: permitidas.includes("configure") ? role : "member",
+    // Una llave sin `configure` no hereda los permisos operativos del Agente:
+    // se queda en lo que declaran sus scopes (leer/operar), como hasta ahora.
+    permissions: normalizarPermisosAgente(null),
     capabilities: permitidas,
   };
 

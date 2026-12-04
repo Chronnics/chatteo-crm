@@ -1,5 +1,5 @@
 import { apiError, parseBody } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { puede } from "@/lib/auth/roles";
 import { conSesion } from "@/server/http/compartido";
 import {
   crearEtiqueta,
@@ -12,13 +12,13 @@ import {
 export const GET = conSesion(async (session) => {
   return Response.json({
     tags: await listarEtiquetas(session.organizationId),
-    puedeEditar: canConfigure(session.role),
+    puedeEditar: puede(session, "gestionar_etiquetas"),
   });
 });
 
 export const POST = conSesion(async (session, req: Request) => {
-  if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra crea etiquetas");
+  if (!puede(session, "gestionar_etiquetas")) {
+    return apiError(403, "forbidden", "No tienes permiso para crear etiquetas. Pídelo al propietario en Ajustes → Equipo.");
   }
   const body = await parseBody(req, etiquetaSchema);
   if (!body.ok) return body.response;

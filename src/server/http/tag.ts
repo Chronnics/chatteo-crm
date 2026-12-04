@@ -1,5 +1,5 @@
 import { apiError, parseBody } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { puede } from "@/lib/auth/roles";
 import { conSesion } from "@/server/http/compartido";
 import {
   borrarEtiqueta,
@@ -11,8 +11,8 @@ import {
 type Params = { params: Promise<{ id: string }> };
 
 export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
-  if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra edita etiquetas");
+  if (!puede(session, "gestionar_etiquetas")) {
+    return apiError(403, "forbidden", "No tienes permiso para editar etiquetas. Pídelo al propietario en Ajustes → Equipo.");
   }
   const body = await parseBody(req, etiquetaSchema);
   if (!body.ok) return body.response;
@@ -29,8 +29,8 @@ export const PATCH = conSesion(async (session, req: Request, ctx: Params) => {
 });
 
 export const DELETE = conSesion(async (session, _req: Request, ctx: Params) => {
-  if (!canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra borra etiquetas");
+  if (!puede(session, "gestionar_etiquetas")) {
+    return apiError(403, "forbidden", "No tienes permiso para borrar etiquetas. Pídelo al propietario en Ajustes → Equipo.");
   }
   const { id } = await ctx.params;
   try {
