@@ -4,7 +4,7 @@
  * Una dueña y una persona del equipo, seis conversaciones reales por el
  * wa-mock y una del Laboratorio. Conduce la Bandeja de verdad:
  *  1. La dueña fija desde la fila (escritorio): el chat sube y lleva chincheta.
- *  2. El más reciente fijado va primero; con «No leídas» y con el buscador los
+ *  2. El más reciente fijado va primero; con «Fila» y con el buscador los
  *     fijados que pasan el filtro siguen arriba.
  *  3. El cuarto: la Bandeja avisa y el servidor responde 409 aunque se salte
  *     la interfaz.
@@ -182,8 +182,8 @@ await fijarDesdeFila(page, 3);
 ok("el más reciente fijado va primero: 3, 5 y luego el resto", await until(async () => (await orden(page)) === "3,5,1,2,4,6"), await orden(page));
 await fijarDesdeFila(page, 6);
 ok("con tres fijados: 6, 3, 5, y el resto en su orden", await until(async () => (await orden(page)) === "6,3,5,1,2,4"), await orden(page));
-await page.getByRole("tab", { name: /No leídas/ }).click();
-ok("en «No leídas» los fijados sin leer siguen arriba: 6, 3, luego 2", await until(async () => (await orden(page)) === "6,3,2"), await orden(page));
+await page.getByRole("tab", { name: /Fila/ }).click();
+ok("en «Fila» los fijados sin asesor siguen arriba: 6, 3, 5, 1, 2, 4", await until(async () => (await orden(page)) === "6,3,5,1,2,4"), await orden(page));
 await page.getByRole("tab", { name: /Todas/ }).click();
 const buscador = page.getByRole("textbox", { name: "Buscar conversación" });
 await buscador.fill(`C5 ${S}`);

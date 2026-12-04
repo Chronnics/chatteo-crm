@@ -7,7 +7,7 @@ app viva, el wa-mock y una base recién migrada.
    sube al primer lugar, lleva una chincheta junto a la hora y el botón dice
    «Desfijar chat».
 2. Fija dos más. **Esperado:** los tres arriba, el último fijado primero; en
-   «No leídas» y con el buscador siguen arriba los que pasan el filtro.
+   «Fila» y con el buscador siguen arriba los que pasan el filtro.
 3. Intenta un cuarto. **Esperado:** «Solo puedes fijar 3 chats. Desfija uno
    para fijar este.» y la lista no cambia. Por API, 409 `pin_limit` (también
    con dos peticiones simultáneas).

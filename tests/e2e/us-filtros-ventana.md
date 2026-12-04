@@ -1,5 +1,9 @@
 # Guion E2E — Barra de la Bandeja: «Todas | No leídas» y «Filtrar» (052)
 
+> **Vigencia:** las listas de trabajo hoy son «Todas», «Fila», «Asignadas a
+> mí» y «Cerradas». «No leídas» se retiró y el estado de no leído se muestra en
+> cada fila; las referencias de abajo a esa pestaña son históricas.
+>
 > Automatizado en `scripts/e2e-filtros-ventana.mjs` (22 checks). Spec:
 > [052](../../specs/052-filtros-ventana/spec.md), con su enmienda del
 > 2026-10-23 (un solo botón «Filtrar», sin «Sin responder»).

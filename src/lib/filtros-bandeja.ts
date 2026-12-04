@@ -28,12 +28,7 @@ export function etiquetaVence(ms: number): string {
  * Vistas de trabajo de la Bandeja
  * ============================================================ */
 
-export type VistaBandeja =
-  | "all"
-  | "fila"
-  | "mias"
-  | "unread"
-  | "cerradas";
+export type VistaBandeja = "all" | "fila" | "mias" | "cerradas";
 
 /** Catálogo de listas de la Bandeja con su emoji de referencia. */
 export const VISTAS_BANDEJA: readonly {
@@ -44,29 +39,35 @@ export const VISTAS_BANDEJA: readonly {
   { id: "all", label: "Todas", emoji: "💬" },
   { id: "fila", label: "Fila", emoji: "📥" },
   { id: "mias", label: "Asignadas a mí", emoji: "👤" },
-  { id: "unread", label: "No leídas", emoji: "📩" },
   { id: "cerradas", label: "Cerradas", emoji: "✅" },
 ];
 
 type ConVista = {
-  nuevoHoy: boolean;
   assignedUserId: string | null;
   stageKind: "open" | "won" | "lost" | null;
   closedAt?: string | null;
   firstInboundAt: string | null;
 };
 
-/** «Fila»: el cliente habló por primera vez hoy (zona del negocio). */
-export function esDeFila(c: Pick<ConVista, "nuevoHoy">): boolean {
-  return c.nuevoHoy;
+/**
+ * «Fila»: conversaciones abiertas que todavía no tienen asesor. Al cerrar un
+ * chat se desvincula al asesor, pero las cerradas no vuelven a la fila.
+ */
+export function esDeFila(
+  c: Pick<ConVista, "assignedUserId" | "stageKind" | "closedAt">
+): boolean {
+  return c.assignedUserId === null && !estaCerrada(c);
 }
 
-/** «Asignadas a mí»: el lead tiene dueño y es quien está mirando. */
+/**
+ * «Asignadas a mí»: el lead tiene dueño, es quien está mirando y sigue
+ * abierto. Los cerrados viven en su propia lista aunque conserven el nombre.
+ */
 export function esMia(
-  c: Pick<ConVista, "assignedUserId">,
+  c: Pick<ConVista, "assignedUserId" | "stageKind" | "closedAt">,
   userId: string | null
 ): boolean {
-  return userId !== null && c.assignedUserId === userId;
+  return userId !== null && c.assignedUserId === userId && !estaCerrada(c);
 }
 
 /** «Cerradas»: chat cerrado manualmente o lead fuera del embudo abierto (ganado o perdido). */

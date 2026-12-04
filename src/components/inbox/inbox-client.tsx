@@ -559,7 +559,6 @@ export function InboxClient({
       all: lista.length,
       fila: lista.filter(esDeFila).length,
       mias: lista.filter((c) => esMia(c, currentUserId)).length,
-      unread: lista.filter((c) => c.unreadCount > 0).length,
       cerradas: lista.filter(estaCerrada).length,
     } satisfies Record<VistaBandeja, number>;
   }, [conversations, currentUserId]);

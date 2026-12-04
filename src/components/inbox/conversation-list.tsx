@@ -329,8 +329,8 @@ export function ConversationList({
       .map(([id, nombre]) => ({ id, nombre }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
   })();
-  // La bandeja elegida es el filtro de AFUERA: "Todas" y "No leídas" cuentan
-  // dentro de ella, no sobre la suma de los dos canales.
+  // La bandeja elegida es el filtro de AFUERA: cada lista cuenta dentro de
+  // ella, no sobre la suma de los dos canales.
   const inInbox =
     inbox === "all" ? searched : searched.filter((c) => c.channel === inbox);
   const inboxCount = (ch: Channel) =>
@@ -339,14 +339,13 @@ export function ConversationList({
   const deAnuncios = inInbox.filter((c) => c.anuncio !== null);
   // 052 — A la ventana le quedan 2 h o menos.
   const venciendo = inInbox.filter(porVencer);
-  // Lo del menú «Filtrar» se aplica antes de las pestañas: «Todas» y «No
-  // leídas» cuentan dentro de lo filtrado.
+  // Lo del menú «Filtrar» se aplica antes de las pestañas: cada lista cuenta
+  // dentro de lo filtrado.
   const filtrado = inInbox.filter(
     (c) => (!soloPorVencer || porVencer(c)) && (!soloAnuncios || c.anuncio !== null)
   );
-  const unreadCount = filtrado.filter((c) => c.unreadCount > 0).length;
-  // Las tres vistas de trabajo: nuevos de hoy, míos y cerrados (ganados o
-  // perdidos). Se calculan dentro de lo ya filtrado por canal/búsqueda/etapa.
+  // Las vistas de trabajo: sin asesor, mías abiertas y cerradas. Se calculan
+  // dentro de lo ya filtrado por canal/búsqueda/etapa.
   const fila = porLlegada(filtrado.filter(esDeFila));
   const mias = filtrado.filter((c) => esMia(c, currentUserId));
   const cerradas = filtrado.filter(estaCerrada);
@@ -357,17 +356,12 @@ export function ConversationList({
         ? fijadosPrimero(mias)
         : filter === "cerradas"
           ? fijadosPrimero(cerradas)
-          : fijadosPrimero(
-              filter === "unread"
-                ? filtrado.filter((c) => c.unreadCount > 0)
-                : filtrado
-            );
+          : fijadosPrimero(filtrado);
   visibleRef.current = visible.map((c) => c.id);
   const conteoPorVista: Record<VistaBandeja, number> = {
     all: filtrado.length,
     fila: fila.length,
     mias: mias.length,
-    unread: unreadCount,
     cerradas: cerradas.length,
   };
   const pestanas = VISTAS_BANDEJA.map((v) => ({
@@ -860,14 +854,12 @@ export function ConversationList({
             !conversations.some((c) => c.channel === inbox)
               ? `Nadie ha escrito por ${CHANNEL_LABEL[inbox]} todavía.`
               : filter === "fila"
-                ? "No hay conversaciones nuevas hoy."
+                ? "No hay conversaciones abiertas sin asesor."
                 : filter === "mias"
-                  ? "No tienes conversaciones asignadas."
+                  ? "No tienes conversaciones abiertas asignadas."
                   : filter === "cerradas"
                     ? "Todavía no hay conversaciones cerradas."
-                    : filter === "unread"
-                      ? "No hay conversaciones sin leer."
-                      : "Sin resultados para este filtro."}
+                    : "Sin resultados para este filtro."}
           </p>
         ) : (
           <ul data-lista-chats>
@@ -973,6 +965,15 @@ export function ConversationList({
                             title={c.tags.slice(2).map((t) => t.name).join(", ")}
                           >
                             +{c.tags.length - 2}
+                          </span>
+                        )}
+                        {unread && (
+                          <span
+                            data-no-leida
+                            className="inline-flex items-center gap-1 rounded-full border border-brand/25 bg-brand-tint px-2 py-0.5 text-[11px] font-semibold text-brand-text"
+                          >
+                            <span className="h-[7px] w-[7px] rounded-full bg-brand" />
+                            Sin leer
                           </span>
                         )}
                         {c.closedAt && (
