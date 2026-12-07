@@ -114,6 +114,8 @@ export type MessageDto = {
   aiGenerated: boolean;
   /** 008 — Origen del saliente (en entrantes viene 'operator' y se ignora). */
   origin: "ai" | "operator" | "manual" | "template";
+  /** 081 — Quién escribió desde el CRM; solo se pinta en la bandeja interna. */
+  sentByName: string | null;
   media: MessageMediaDto | null;
   /** 039 — Tiene id en la plataforma: se le puede responder citando. */
   quotable: boolean;

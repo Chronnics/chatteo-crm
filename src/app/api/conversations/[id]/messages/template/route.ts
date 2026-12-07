@@ -29,6 +29,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
       organizationId: session.organizationId,
       conversationId: id,
       templateId: body.data.templateId,
+      sentByUserId: session.userId,
       variables:
         body.data.variables ??
         (body.data.variable === undefined ? undefined : [body.data.variable]),

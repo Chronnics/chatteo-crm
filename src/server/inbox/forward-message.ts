@@ -19,6 +19,8 @@ export async function forwardMessage(input: {
   conversationId: string;
   sourceMessageId: string;
   caption?: string;
+  /** 081 — Quién reenvía desde el CRM. */
+  sentByUserId?: string | null;
 }): Promise<{ messageId: string }> {
   const rows = await getDb()
     .select({
@@ -70,6 +72,7 @@ export async function forwardMessage(input: {
       organizationId: input.organizationId,
       conversationId: input.conversationId,
       text: message.text!,
+      sentByUserId: input.sentByUserId,
     });
   }
 
@@ -87,5 +90,6 @@ export async function forwardMessage(input: {
       : undefined,
     // Una nota de voz (Ogg/Opus) sigue siendo nota de voz.
     voz: asset!.kind === "audio" && /^audio\/(ogg|opus)/.test(asset!.mimeType),
+    sentByUserId: input.sentByUserId,
   });
 }

@@ -137,6 +137,8 @@ describe("074 · la URL de origen no sale a la bandeja", () => {
         error: null,
         aiGenerated: false,
         origin: "operator",
+        sentByUserId: null,
+        sentByName: null,
         mediaAssetId: "ma_1",
         replyToWaMessageId: null,
         editedAt: null,

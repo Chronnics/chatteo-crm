@@ -68,6 +68,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
         fileName: file.name || undefined,
       },
       caption,
+      sentByUserId: session.userId,
       replyToMessageId,
       voz,
     });

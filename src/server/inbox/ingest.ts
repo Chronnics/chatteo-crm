@@ -715,6 +715,8 @@ export function serializeMessage(
     error: m.error,
     aiGenerated: m.aiGenerated,
     origin: m.origin,
+    /** 081 — Firma interna de quien escribió desde el CRM; el cliente no la ve. */
+    sentByName: m.sentByName,
     media: media
       ? {
           assetId: media.id,

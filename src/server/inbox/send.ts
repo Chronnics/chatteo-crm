@@ -4,6 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/client";
 import { destinatarioMeta, type Destinatario } from "@/lib/meta/destinatario";
 import { publish } from "@/server/events/bus";
+import { nombreDeUsuario } from "@/server/auth/usuario";
 import {
   getCredentialsByOrg,
   markReconnectRequired,
@@ -420,6 +421,8 @@ async function persistOutbound(input: {
   error?: string | null;
   aiGenerated?: boolean;
   origin: "ai" | "operator";
+  /** 081 — Quién escribió desde el CRM; el nombre se copia en el mensaje. */
+  sentByUserId?: string | null;
   mediaAssetId?: string | null;
   media?: typeof schema.mediaAsset.$inferSelect | null;
   /** 039: el mensaje citado, ya validado por `resolverMensajeCitado`. */
@@ -440,6 +443,8 @@ async function persistOutbound(input: {
       error: input.error ?? null,
       aiGenerated: input.aiGenerated ?? false,
       origin: input.origin,
+      sentByUserId: input.sentByUserId ?? null,
+      sentByName: await nombreDeUsuario(input.sentByUserId),
       mediaAssetId: input.mediaAssetId ?? null,
       replyToWaMessageId: input.cita?.message.waMessageId ?? null,
     })
@@ -468,6 +473,8 @@ export async function sendText(input: {
   organizationId: string;
   text: string;
   aiGenerated?: boolean;
+  /** 081 — Quién escribe desde el CRM (la IA no lo manda). */
+  sentByUserId?: string | null;
   /** 039: id local del mensaje al que se responde citando. */
   replyToMessageId?: string;
 }): Promise<SendResult> {
@@ -554,6 +561,7 @@ export async function sendText(input: {
       : "sent",
     aiGenerated: input.aiGenerated,
     origin: input.aiGenerated ? "ai" : "operator",
+    sentByUserId: input.sentByUserId,
     cita,
   });
 
@@ -571,6 +579,8 @@ export async function sendMediaMessage(input: {
   organizationId: string;
   file: { data: Buffer; mimeType: string; fileName?: string };
   caption?: string;
+  /** 081 — Quién escribe desde el CRM. */
+  sentByUserId?: string | null;
   /** 039: id local del mensaje al que se responde citando. */
   replyToMessageId?: string;
   /** 044: grabado en el compositor; sale como nota de voz si es Ogg/Opus. */
@@ -653,6 +663,7 @@ export async function sendMediaMessage(input: {
       text: null,
       status: "pending",
       origin: "operator",
+      sentByUserId: input.sentByUserId,
       mediaAssetId: assetId,
       media: asset,
       cita,
@@ -685,6 +696,7 @@ export async function sendMediaMessage(input: {
       status: "failed",
       error: sendErr.message,
       origin: "operator",
+      sentByUserId: input.sentByUserId,
       mediaAssetId: assetId,
       media: asset,
       cita,
@@ -707,6 +719,8 @@ export async function sendStructured(
   input: {
     conversationId: string;
     organizationId: string;
+    /** 081 — Quién escribe desde el CRM. */
+    sentByUserId?: string | null;
     /** 039: id local del mensaje al que se responde citando. */
     replyToMessageId?: string;
   } & (
@@ -772,6 +786,7 @@ export async function sendStructured(
     text: null,
     status: "pending",
     origin: "operator",
+    sentByUserId: input.sentByUserId,
     mediaAssetId: asset.id,
     media: asset,
     cita,

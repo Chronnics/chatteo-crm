@@ -31,6 +31,8 @@ export async function forwardImage(input: {
   conversationId: string;
   sourceMessageId: string;
   caption?: string;
+  /** 081 — Quién reenvía desde el CRM. */
+  sentByUserId?: string | null;
 }): Promise<{ messageId: string }> {
   const rows = await getDb()
     .select({
@@ -82,6 +84,7 @@ export async function forwardImage(input: {
     file: { data, mimeType: asset.mimeType, fileName: asset.fileName ?? undefined },
     // Sin `caption` se conserva el del original; con «» se manda sin pie.
     caption: (input.caption ?? asset.caption ?? "") || undefined,
+    sentByUserId: input.sentByUserId,
   });
 }
 

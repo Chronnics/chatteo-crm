@@ -116,6 +116,7 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
             conversationId: id,
             organizationId: session.organizationId,
             text: data.text,
+            sentByUserId: session.userId,
             replyToMessageId: data.replyToMessageId,
           })
         : data.type === "location"
@@ -124,6 +125,7 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
               organizationId: session.organizationId,
               kind: "location",
               location: data.location,
+              sentByUserId: session.userId,
               replyToMessageId: data.replyToMessageId,
             })
           : await sendStructured({
@@ -131,6 +133,7 @@ export const POST = conSesion(async (session, req: Request, ctx: Params) => {
               organizationId: session.organizationId,
               kind: "contacts",
               contacts: data.contacts,
+              sentByUserId: session.userId,
               replyToMessageId: data.replyToMessageId,
             });
     // 068: contestó una persona (desde la Bandeja o, por la API v1, con una

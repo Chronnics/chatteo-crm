@@ -10,6 +10,7 @@ import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/clien
 import { destinatarioMeta } from "@/lib/meta/destinatario";
 import { scoped } from "@/lib/db/tenant";
 import { publish } from "@/server/events/bus";
+import { nombreDeUsuario } from "@/server/auth/usuario";
 import {
   cuentaDePlantillas,
   getCredentialsByOrg,
@@ -416,6 +417,8 @@ export async function sendTemplate(input: {
   conversationId: string;
   templateId: string;
   variables?: string[];
+  /** 081 — Quién la manda desde el CRM. */
+  sentByUserId?: string | null;
 }): Promise<{ messageId: string }> {
   const db = getDb();
 
@@ -529,6 +532,8 @@ export async function sendTemplate(input: {
       text: renderBody(template.body, values),
       status: "pending",
       origin: "template",
+      sentByUserId: input.sentByUserId ?? null,
+      sentByName: await nombreDeUsuario(input.sentByUserId),
     })
     .returning();
   const message = inserted[0]!;

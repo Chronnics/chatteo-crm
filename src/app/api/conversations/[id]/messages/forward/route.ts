@@ -52,6 +52,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
     const result = await forwardMessage({
       organizationId: session.organizationId,
       conversationId: id,
+      sentByUserId: session.userId,
       ...body.data,
     });
     // 068: reenviar lo hace una persona: la IA se hace a un lado.

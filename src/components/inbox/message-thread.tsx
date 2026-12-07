@@ -649,6 +649,18 @@ export function MessageThread({
                   resaltado === m.id && "ring-2 ring-brand"
                 )}
               >
+                {/* 081 — Firma interna: quién escribió este saliente desde el
+                    CRM. El cliente recibe el mensaje normal: esto solo se pinta
+                    en la bandeja. */}
+                {out && m.sentByName && (
+                  <span
+                    className="mb-1 flex items-center gap-1 text-[10.5px] font-medium text-text-3"
+                    title={`Enviado por ${m.sentByName} desde el CRM (solo visible para el equipo)`}
+                  >
+                    <UserRound className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+                    Enviado por {m.sentByName}
+                  </span>
+                )}
                 {m.replyTo && (
                   <QuoteBlock
                     cita={m.replyTo}

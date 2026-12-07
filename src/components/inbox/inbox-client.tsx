@@ -452,6 +452,8 @@ export function InboxClient({
         error: null,
         aiGenerated: false,
         origin: "operator",
+        // 081 — El mensaje optimista aún no tiene firma; llega con el real.
+        sentByName: null,
         media: null,
         quotable: false,
         replyTo: p.replyTo,

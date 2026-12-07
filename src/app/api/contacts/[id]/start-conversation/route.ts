@@ -74,6 +74,7 @@ export const POST = withAuth(async (session, req: Request, ctx: Params) => {
       organizationId: session.organizationId,
       conversationId: conversation.id,
       templateId: body.data.templateId,
+      sentByUserId: session.userId,
       variables: body.data.variables,
     });
     // 076: la escribió una persona del equipo, aunque sea plantilla.

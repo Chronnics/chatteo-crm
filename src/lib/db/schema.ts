@@ -501,6 +501,17 @@ export const message = pgTable(
     })
       .notNull()
       .default("operator"),
+    /**
+     * 081 — Quién escribió el saliente desde el CRM, como evidencia interna.
+     * El nombre es una copia del momento del envío: el cliente nunca lo ve y
+     * el hilo conserva la firma aunque la persona cambie de nombre o salga
+     * del equipo. Null en entrantes, en lo que manda el cerebro y en los
+     * salientes anteriores a esta función.
+     */
+    sentByUserId: text("sent_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    sentByName: text("sent_by_name"),
     /** 008 — Adjunto del mensaje (imagen, doc, ubicación…), si lo hay. */
     mediaAssetId: text("media_asset_id").references(() => mediaAsset.id, {
       onDelete: "set null",
