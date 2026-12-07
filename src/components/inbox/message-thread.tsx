@@ -658,7 +658,7 @@ export function MessageThread({
                     title={`Enviado por ${m.sentByName} desde el CRM (solo visible para el equipo)`}
                   >
                     <UserRound className="h-3 w-3 shrink-0" strokeWidth={1.8} />
-                    Enviado por {m.sentByName}
+                    {m.sentByName}
                   </span>
                 )}
                 {m.replyTo && (
