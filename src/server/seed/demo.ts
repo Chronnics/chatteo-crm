@@ -34,6 +34,7 @@ const DEMO_CONTACTS: {
       { dir: "in", text: "¿El Truper incluye brocas?", hoursAgo: 4 },
       { dir: "out", text: "Incluye un juego básico de 5 brocas para concreto y madera. Si necesitas más, el juego de 30 piezas está en $349 MXN.", hoursAgo: 4, ai: true },
       { dir: "in", text: "Perfecto, me interesa el Truper. ¿Me lo apartan?", hoursAgo: 3 },
+      { dir: "out", text: "Claro que sí, María. Te aparto el Truper 20V; pasa por él cuando gustes. Te lo dejo en mostrador con tu nombre.", hoursAgo: 2.5 },
     ],
   },
   {
@@ -45,6 +46,7 @@ const DEMO_CONTACTS: {
       { dir: "out", text: "¡Hola Carlos! El bulto de 50 kg está en $245 MXN. Por 10 o más te queda en $232 MXN cada uno.", hoursAgo: 8, ai: true },
       { dir: "in", text: "Ocupo 15 bultos, ¿hacen entrega en Naucalpan?", hoursAgo: 7 },
       { dir: "out", text: "Sí, entregamos en toda la zona. El flete es de $150 MXN y llega el mismo día si confirmas antes de la 1 pm. Total: 15 × $232 + $150 = $3,630 MXN.", hoursAgo: 7, ai: true },
+      { dir: "out", text: "Carlos, ya tengo apartados tus 15 bultos. ¿Te los llevamos mañana temprano a Naucalpan?", hoursAgo: 6 },
     ],
   },
   {
@@ -57,6 +59,7 @@ const DEMO_CONTACTS: {
       { dir: "out", text: "¡Hola Lupita! Te apartamos 2 litros del barniz marino que siempre llevas: $520 MXN. ¿Te los mando con tu pedido de lijas?", hoursAgo: 30, ai: true },
       { dir: "in", text: "Sí porfa, junto todo en un solo envío", hoursAgo: 29 },
       { dir: "out", text: "Listo, sale hoy mismo. Total: $780 MXN con las lijas. ¡Gracias por tu compra!", hoursAgo: 29, ai: true },
+      { dir: "out", text: "Lupita, tu pedido ya salió. Te paso la nota por aquí en cuanto la tenga el repartidor.", hoursAgo: 28 },
     ],
   },
   {
@@ -66,6 +69,7 @@ const DEMO_CONTACTS: {
     thread: [
       { dir: "in", text: "ke onda, tienen pintura vinilica blanka de 19 lts?", hoursAgo: 2 },
       { dir: "out", text: "¡Qué tal Jorge! Sí: la cubeta de 19 L de vinílica blanca está en $1,150 MXN (rinde ~90 m²). ¿La quieres mate o satinada?", hoursAgo: 2, ai: true },
+      { dir: "out", text: "Jorge, ¿la quieres mate o satinada? Te la aparto en lo que me dices.", hoursAgo: 1 },
     ],
   },
   {
@@ -78,6 +82,7 @@ const DEMO_CONTACTS: {
       { dir: "in", text: "Necesito 100 m de cable calibre 12 y 10 contactos dobles", hoursAgo: 11 },
       { dir: "out", text: "Te cotizo: rollo de 100 m cal. 12 THW $1,890 MXN + 10 contactos dobles Volteck $35 c/u = $2,240 MXN. ¿Te lo preparo?", hoursAgo: 11, ai: true },
       { dir: "in", text: "Déjame confirmar con el electricista y te digo", hoursAgo: 10 },
+      { dir: "out", text: "Ana, quedo pendiente de tu confirmación. Si quieres te reservo el material por 24 h sin compromiso.", hoursAgo: 9 },
     ],
   },
   {
@@ -90,6 +95,7 @@ const DEMO_CONTACTS: {
       { dir: "out", text: "Hola Roberto: la tonelada de varilla 3/8 está en $17,800 MXN. ¿Para cuándo la necesitas?", hoursAgo: 96, ai: true },
       { dir: "in", text: "Uy no, en otro lado me la dan en 16", hoursAgo: 95 },
       { dir: "out", text: "Entiendo. Ese precio no lo alcanzamos, pero si tu proveedor queda mal aquí estamos con entrega el mismo día. ¡Éxito con la obra!", hoursAgo: 95, ai: true },
+      { dir: "out", text: "Roberto, si al final ocupas varilla o cemento, aquí estamos. Te dejo mi contacto directo para lo que necesites.", hoursAgo: 94 },
     ],
   },
   {
@@ -100,6 +106,7 @@ const DEMO_CONTACTS: {
       { dir: "in", text: "Hola, ¿tienen impermeabilizante? Se me llueve la azotea 😩", hoursAgo: 26 },
       { dir: "out", text: "¡Hola Paty! Claro: el impermeabilizante acrílico 5 años (cubeta 19 L) está en $1,680 MXN, cubre ~40 m². ¿De cuántos metros es tu azotea?", hoursAgo: 26, ai: true },
       { dir: "in", text: "Como de 60 metros, ¿me alcanzaría con dos?", hoursAgo: 25 },
+      { dir: "out", text: "Paty, con 60 m² dos cubetas te alcanzan bien. ¿Te las llevamos o pasas por ellas?", hoursAgo: 24 },
     ],
   },
   {
@@ -111,6 +118,7 @@ const DEMO_CONTACTS: {
       { dir: "out", text: "¡Con gusto Don Chuy! Su pedido habitual: 5 bultos de cemento, 2 de mortero, 1 rollo de alambre recocido y 3 kg de clavo. Total: $1,585 MXN. ¿Se lo mandamos a la obra de Av. Juárez?", hoursAgo: 50, ai: true },
       { dir: "in", text: "Ándele, ahí mismo. Se paga contra entrega como siempre", hoursAgo: 49 },
       { dir: "out", text: "Perfecto, sale en la camioneta de las 4. ¡Gracias Don Chuy!", hoursAgo: 49, ai: true },
+      { dir: "out", text: "Don Chuy, su pedido va en la camioneta de las 4. Le confirmo al llegar.", hoursAgo: 48 },
     ],
   },
 ];
@@ -278,6 +286,11 @@ export async function seedDemo(
         status: msg.dir === "in" ? "delivered" : "read",
         aiGenerated: msg.ai ?? false,
         origin: msg.ai ? "ai" : "operator",
+        // 081 — Los salientes de una persona quedan firmados en la demo: el
+        // dueño que inicia sesión es quien atiende. Así la firma se ve sin
+        // tener que enviar un mensaje nuevo.
+        sentByUserId: msg.dir === "out" && !msg.ai ? assignedUserId : null,
+        sentByName: msg.dir === "out" && !msg.ai ? assignedUserName : null,
         waTimestamp: at,
         createdAt: at,
       });
